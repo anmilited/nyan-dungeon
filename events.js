@@ -17,7 +17,7 @@ function populate(base,seed,mode,maze){
  const count=rank<2?2:3,offset=seed%6;
  for(let i=0;i<count;i++){let opts=shuffle(candidates(),r).sort((a,b)=>Number(a.carved)-Number(b.carved));let p=opts[0];if(!p)break;grid[p.z][p.x]='.';reserved.add(key(p));reserved.add(key(p.approach));
   let tier=Math.min(3,rank+(i===count-1&&rank>0?1:0));let type=TYPES[(offset+(level-1)*count+i)%6],id='B'+level+'-D'+i;
-  gates.push({...p,id,type,tier,seed:maze.seedFor(seed,level,900+i),unlocked:false,discovered:false,opened:false,chestId:id+'-C',rarity:tier>=3?'legend':tier>=1?'rare':'normal',puzzleState:null});
+  gates.push({...p,id,type,tier,seed:maze.seedFor(seed,level,900+i+TYPES.indexOf(type)*131),unlocked:false,discovered:false,opened:false,chestId:id+'-C',rarity:tier>=3?'legend':tier>=1?'rare':'normal',puzzleState:null});
  }
  const publicGrid=grid.map(row=>row.slice());for(const d of gates)publicGrid[d.z][d.x]='#';
  const reach=maze.bfs(publicGrid,base.entry);if(!reach.dist.has(key(base.exit)))throw Error('必須経路が封鎖された');

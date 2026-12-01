@@ -18,7 +18,7 @@ function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
  let html='<div class="p3-banner">'+art(t==='statue'?'statue':t==='crystal'?'crystal_blue':t==='weight'?'crate':t==='gear'?'gear':'tablet')+'<div><strong>'+tier[d.tier]+'・'+E.NAMES[t]+'</strong><small>'+d.id+' / ヒント '+f.hints.filter(x=>x.doorId===d.id&&x.discovered).length+' / '+f.hints.filter(x=>x.doorId===d.id).length+'</small></div></div>';
  html+='<details class="p3-hints" open><summary>発見したヒント</summary>'+clueHTML(cluesFor(f,d))+'</details>';
  if(t==='emblem'||t==='statue'){
- html+='<p>装置を押して時計回りに回転。すべての関係を合わせよう。</p><div class="p3-dials">'+s.map((v,i)=>'<button class="p3-dial" data-dial="'+i+'"><span>'+ (i+1)+'番</span><div class="p3-disc" style="--angle:'+v*360/p.labels.length+'deg">'+art(t==='statue'?'statue':'tablet')+'<i></i></div><b>'+p.labels[v]+'</b></button>').join('')+'</div><small>時計回りの順：'+p.labels.join(' → ')+'</small>';
+ html+='<p>装置を押すと時計回りに1目盛り回転。ヒントは初期位置からの操作回数ではなく、最終向きの関係だよ。</p><div class="p3-dials">'+s.map((v,i)=>'<button class="p3-dial" data-dial="'+i+'"><span>'+ (i+1)+'番</span><div class="p3-disc" style="--angle:'+v*360/p.labels.length+'deg">'+art(t==='statue'?'statue':'tablet')+'<i></i></div><b>'+p.labels[v]+'</b></button>').join('')+'</div><small>時計回りの順：'+p.labels.join(' → ')+'</small>';
  }else if(t==='crystal'){
  html+='<p>条件から起動順を推理しよう。</p><div class="p3-dials">'+p.labels.map((v,i)=>'<button class="p3-crystal" style="--gem:'+P.COL[i]+'" data-crystal="'+i+'" '+(s.includes(i)?'disabled':'')+'>'+art(['crystal_red','crystal_blue','crystal_green'][i%3])+'<b>'+v+'</b><small>'+(s.includes(i)?(s.indexOf(i)+1)+'番':'未起動')+'</small></button>').join('')+'</div><p>起動順：'+(s.map(i=>p.labels[i]).join(' → ')||'まだなし')+'</p>';
  }else{
