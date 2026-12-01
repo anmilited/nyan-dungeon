@@ -31,4 +31,6 @@
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   window.setTimeout(enterGame,reduced?0:300);
  });
+ // One-shot restart after exploration death. Keep settings and all unrelated storage intact.
+ try{const next=sessionStorage.getItem('nyan-dungeon-restart');sessionStorage.removeItem('nyan-dungeon-restart');if(['easy','normal','hard','demon'].includes(next)){const radio=screen.querySelector('input[value="'+next+'"]');if(radio){radio.checked=true;button.click();}}}catch{}
 })();
