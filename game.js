@@ -145,7 +145,7 @@ function drawMap(c){
   ctx.fillRect(cx-size*.47,cy-size*.5,size*.94,size);
   ctx.strokeStyle=door.kind==='boss'?'#e8b4ff':door.kind==='entrance'?'#b3e1ad':'#ffe4a5';ctx.lineWidth=Math.max(.65,size*.075);
   ctx.strokeRect(cx-size*.44,cy-size*.47,size*.88,size*.94);
-  if(doorMapImage)ctx.drawImage(doorMapImage,cx-size*.40,cy-size*.43,size*.80,size*.86);
+  const im=door.kind==='boss'?(artImages.p3_door_boss||doorMapImage):doorMapImage;if(im)ctx.drawImage(im,cx-size*.40,cy-size*.43,size*.80,size*.86);
   ctx.restore();
  }
  for(const [p,label] of [[f.entry,'↑'],[f.exit,'↓']]){
@@ -154,7 +154,7 @@ function drawMap(c){
   ctx.fillStyle='#fff5d9';ctx.font='bold '+Math.max(7,Math.floor(unit*.78))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,ox+(p.x+.5)*unit,oy+(p.z+.5)*unit);
  }
  // Map glyphs preserve event status, and use the same approved art when installed.
- function mark(p,image,label,color){const cx=ox+(p.x+.5)*unit,cy=oy+(p.z+.5)*unit;ctx.save();ctx.fillStyle=color;ctx.fillRect(cx-unit*.46,cy-unit*.46,unit*.92,unit*.92);const im=artImages['p3_'+image];if(im)ctx.drawImage(im,cx-unit*.41,cy-unit*.41,unit*.82,unit*.82);else{ctx.font='bold '+Math.max(6,Math.floor(unit*.74))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx,cy);}ctx.restore();}
+ function mark(p,image,label,color){const cx=ox+(p.x+.5)*unit,cy=oy+(p.z+.5)*unit;ctx.save();ctx.fillStyle=color;ctx.fillRect(cx-unit*.46,cy-unit*.46,unit*.92,unit*.92);const im=artImages['p3_'+image];if(im){ctx.drawImage(im,cx-unit*.41,cy-unit*.41,unit*.82,unit*.82);if(['済','読','開'].includes(label)){ctx.fillStyle=color;ctx.fillRect(cx+unit*.06,cy+unit*.05,unit*.4,unit*.4);ctx.font='bold '+Math.max(5,Math.floor(unit*.40))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx+unit*.26,cy+unit*.25);}}else{ctx.font='bold '+Math.max(6,Math.floor(unit*.74))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx,cy);}ctx.restore();}
  for(const d of f.gates){if(!d.discovered)continue;if(d.unlocked&&f.found.has(key(d.x,d.z)))mark(d,chestArt(d),d.opened?'済':'宝',d.opened?'#738b68':'#b78a39');else mark(d,doorArt(d),d.unlocked?'開':'封',d.unlocked?'#738b68':'#9a526c');}
  for(const h of f.hints)if(f.found.has(key(h.x,h.z)))mark(h,'tablet',h.discovered?'読':'碑',h.discovered?'#688a78':'#a28a50');
  for(const t of f.traps)if(t.discovered)mark(t,trapArt(t),t.triggered?'済':'罠',t.triggered?'#68736b':'#b4494e');

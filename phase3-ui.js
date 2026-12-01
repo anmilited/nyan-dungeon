@@ -29,7 +29,7 @@ function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
  let label='',cls='',img='',enabled=false;
  if(t==='light'){
  const m=p.mirrors.findIndex(a=>a.id===i),a=p.source.z*size+p.source.x,b=p.target.z*size+p.target.x;
- if(i===a){label='光源';cls='source';}else if(i===b){label='受光';cls='target';}else if(p.walls.includes(i)){cls='wall';label='岩';}
+ if(i===a){label='光'+['↑','→','↓','←'][p.source.dir];cls='source';}else if(i===b){label='受'+['↑','→','↓','←'][p.target.dir];cls='target';}else if(p.walls.includes(i)){cls='wall';label='岩';}
  else if(m>=0){enabled=true;cls='mirror';label=s[m]===0?'/':'\\';}
  if(trace.cells.includes(i))cls+=' lit';
  }else if(t==='weight'){
@@ -42,7 +42,6 @@ function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
  }
  html+='<p class="p3-result" aria-live="polite">'+message+'</p><div class="p3-actions"><button id="p3Reset">最初から</button><button id="p3Check">封印を解く</button></div>';
  panel(E.NAMES[t],html);
- const handle=(selector,cb)=>document.querySelectorAll(selector).forEach(el=>el.onclick=()=>{message='';cb(Number(el.dataset[selector.slice(6,-1)]));render();});
  document.querySelectorAll('[data-dial]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dial;s[i]=(s[i]+1)%p.labels.length;message='';render();});
  document.querySelectorAll('[data-crystal]').forEach(b=>b.onclick=()=>{s.push(+b.dataset.crystal);message='';render();});
  document.querySelectorAll('[data-cell]').forEach(b=>b.onclick=()=>{let i=+b.dataset.cell;if(t==='light'){const j=p.mirrors.findIndex(x=>x.id===i);if(j>=0)s[j]^=1;}else if(t==='gear'){let j=s.indexOf(i);if(j>=0)s.splice(j,1);else if(s.length<p.limit)s.push(i);else message='歯車が足りないよ。外してみよう。';}else if(t==='weight'){let dx=i%p.size-s.player%p.size,dz=Math.floor(i/p.size)-Math.floor(s.player/p.size),j=[[0,-1],[1,0],[0,1],[-1,0]].findIndex(a=>a[0]===dx&&a[1]===dz);if(j>=0)d.puzzleState=P.weightMove(p,s,j);}render();});

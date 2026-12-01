@@ -1,6 +1,6 @@
 'use strict';
 (function(root){
-const def=(id,name,type,rarity,stats={},specialSkillId=null,skillName=null,description='')=>({id,name,type,rarity,image:'assets/phase3/'+id+'.png',stats,specialSkillId,skillName,description});
+const def=(id,name,type,rarity,stats={},specialSkillId=null,skillName=null,description='')=>({id,name,type,rarity,image:'assets/phase3/'+id+'.png',stats,specialSkillId,skillName,description:description||name+(type==='potion'?'。探索中に使用してHPを回復する。':'。探索で得られる装備品。')});
 const list=[
  def('wood_sword','木の剣','weapon',0,{attack:4},'wood_strike','肉球剣撃'),
  def('iron_sword','鉄の剣','weapon',0,{attack:8},'iron_smash','強打'),

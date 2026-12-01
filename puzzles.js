@@ -31,7 +31,12 @@ function make(type,seed,tier){
   }
   if(!p.target)throw Error('光路生成');
   for(const id of shuffle(seq(size*size).filter(i=>!used.has(i)),r).slice(0,Math.min(3+tier,size*size-used.size))){if(walls.length<1+tier)walls.push(id);else mirrors.push({id,answer:rnd(2)});}
-  p.mirrors=mirrors;p.walls=walls;p.solution=mirrors.map(m=>m.answer);p.initial=mirrors.map(()=>rnd(2));p.clues=['光を遮る岩を避けて、受光器へ東向きに光を届ける。'];
+  p.mirrors=mirrors;p.walls=walls;p.solution=mirrors.map(m=>m.answer);p.initial=mirrors.map(()=>rnd(2));const rotation=rnd(4),rotate=(x,z)=>{for(let k=0;k<rotation;k++)[x,z]=[size-1-z,x];return {x,z};},rotId=id=>{const q=rotate(id%size,Math.floor(id/size));return pos(q.x,q.z,size);};
+  p.source={...rotate(p.source.x,p.source.z),dir:(p.source.dir+rotation)%4};
+  p.target={...rotate(p.target.x,p.target.z),dir:(p.target.dir+rotation)%4};
+  p.walls=p.walls.map(rotId);p.mirrors=p.mirrors.map(m=>({id:rotId(m.id),answer:m.answer^(rotation%2)}));
+  if(rotation%2){p.solution=p.solution.map(x=>x^1);p.initial=p.initial.map(x=>x^1);}
+  p.clues=['光を遮る岩を避けて、受光器へ'+['北','東','南','西'][p.target.dir]+'向きに光を届ける。'];
  }else if(type==='weight'){
   // A constructed Sokoban layout; reverse-pull each crate from goal along a clear lane.
   // Every solution has a replayable witness. Walls can create narrow lanes.
@@ -41,6 +46,10 @@ function make(type,seed,tier){
   for(const x of cols){const targetZ=1+rnd(2),boxZ=targetZ+1+rnd(2);targets.push(pos(x,targetZ,size));boxes.push(pos(x,boxZ,size));}
   // Bottom corridor remains clear; boxes move upward in their own columns.
   p.targets=targets;p.walls=walls;p.initial={player:pos(1,size-2,size),boxes};p.solution=targets;
+  const witness=weightWitness(p),visited=new Set([p.initial.player,...p.initial.boxes,...p.targets]);let s=clone(p.initial);
+  if(witness)for(const d of witness){s=weightMove(p,s,d);visited.add(s.player);s.boxes.forEach(i=>visited.add(i));}
+  const extra=shuffle(seq(size*size).filter(i=>!p.walls.includes(i)&&!visited.has(i)),r).slice(0,tier*2);
+  p.walls.push(...extra);
   p.clues=['箱は押せるが引けない。すべての床スイッチを同時に押す。','下の通路から箱の後ろへ回り込める。'];
  }else if(type==='gear'){
   // Grid of axle positions; installed adjacent gears mesh and invert rotation.
