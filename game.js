@@ -82,6 +82,11 @@ function drawMap(c){const ctx=c.getContext('2d'),w=c.width,h=c.height;ctx.fillSt
 function notify(s){$('status').textContent=s;$('status').classList.add('show');clearTimeout(statusTimeout);statusTimeout=setTimeout(()=>$('status').classList.remove('show'),1350);}
 function move(action){if(motion||$('panel').open)return false;let t=performance.now(),to={...pose},next={...state};if(action==='left'||action==='right'){let sign=action==='left'?-1:1;next.dir=(state.dir+sign+4)%4;to.yaw+=sign*Math.PI/2;}else{let [dx,dz]=dirs[state.dir];let sign=action==='back'?-1:1;next.x+=dx*sign;next.z+=dz*sign;if(!open(next.x,next.z)){notify('石壁があるよ');alertUntil=t+420;return false;}to.x=next.x*S;to.z=next.z*S;}motion={from:{...pose},to,next,start:t,duration:action==='left'||action==='right'?230:340,walk:action==='forward'||action==='back'};return true;}
 function reset(){state={...spawn};pose={x:spawn.x*S,z:spawn.z*S,yaw:0};motion=null;found.clear();reveal();notify('入口に戻ったよ');}
+// Prevent native iOS Safari image callouts, text selection and dragging inside the game.
+const gameRoot=$('game');
+for(const event of ['contextmenu','selectstart','dragstart']){
+ gameRoot.addEventListener(event,e=>e.preventDefault(),{capture:true});
+}
 function stopHeld(){held=null;clearTimeout(holdTimeout);document.querySelectorAll('.controls button').forEach(b=>b.classList.remove('active'));}
 function beginHeld(action){if(held===action)return;stopHeld();held=action;move(action);document.querySelector(`[data-move="${action}"]`)?.classList.add('active');const again=()=>{if(held!==action)return;move(action);holdTimeout=setTimeout(again,80);};holdTimeout=setTimeout(again,380);}
 const keys={ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};addEventListener('keydown',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(!action||$('panel').open)return;e.preventDefault();if(!e.repeat)beginHeld(action);});addEventListener('keyup',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(held===action)stopHeld();});addEventListener('blur',stopHeld);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHeld();});

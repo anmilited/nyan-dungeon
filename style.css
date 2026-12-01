@@ -2,3 +2,10 @@
 @media(max-aspect-ratio: 1/1){#game{--u:clamp(.63px,.22vw,1px)}.hud{top:max(10px,env(safe-area-inset-top));left:8px}.hp{width:calc(145*var(--u))}.hp-label{font-size:calc(18*var(--u))}.hp-track{height:calc(19*var(--u))}.portrait{width:calc(71*var(--u))}.place{font-size:calc(11*var(--u))}.place small{display:none}.top-actions{top:max(10px,env(safe-area-inset-top));right:6px;gap:2px}.top-actions button img{width:calc(51*var(--u))}.ears{width:55vw;bottom:calc(72*var(--u))}.controls{bottom:max(35px,env(safe-area-inset-bottom));right:12px;grid-template-columns:repeat(3,calc(53*var(--u)));grid-template-rows:repeat(3,calc(53*var(--u)))}.controls img{width:calc(64*var(--u));height:calc(64*var(--u))}.map-wrap{width:calc(150*var(--u));bottom:max(35px,env(safe-area-inset-bottom));left:8px}.floor{font-size:calc(18*var(--u))}.hint{font-size:9px;bottom:15px}.version{display:none}.status{top:12%}}
 @media(max-height:440px) and (min-aspect-ratio:1/1){#game{--u:.67px}.controls{bottom:12px}.map-wrap{bottom:9px}.ears{width:38vw;max-width:280px}.hint{display:none}}
 .heart{width:calc(29*var(--u));height:calc(25*var(--u));background:url(assets/runtime/heart.png) center/contain no-repeat;transform:none;box-shadow:none;border-radius:0;margin:0 1px 0 0;flex:none}.heart:before,.heart:after{display:none}
+
+/* Phase 1 mobile interaction fix: keep HUD above the player and suppress native selection. */
+#game,#game *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#game img{-webkit-user-drag:none;user-drag:none}
+#game button img{pointer-events:none}
+#game .controls,#game .controls button,#game #scene{touch-action:none}
+.ears{z-index:1}.map-wrap,.controls,.hud,.top-actions{z-index:2}.status,.hint,.version{z-index:3}
