@@ -24,6 +24,7 @@ const warm=[1.,.66,.32], blue=[.20,.62,1.];
 function buildGeometry(){
  for(const b of batches.values())if(b.buffer)gl.deleteBuffer(b.buffer);
  batches.clear();lamps.length=0;objects.length=0;
+ floor.doors=new Map();
  for(let z=1;z<GRID.length-1;z++)for(let x=1;x<GRID[z].length-1;x++)if(open(x,z)){
  let X=x*S,Z=z*S,lo=X-S/2,hi=X+S/2,fr=Z-S/2,ba=Z+S/2;
  // Flat, genuinely world-space stone planes. Mirrored UV on alternating sections softens seams.
@@ -58,7 +59,7 @@ function buildGeometry(){
  // Arches have real mesh-backed side walls and an image-textured curved aperture.
  if(corridorZ && z%2===0){plane('arch_large',X,0,Z-S*.39,S*1.02,H,0,true);}
  if(corridorX && x%3===0){plane('arch_large',X-S*.39,0,Z,S*1.02,H,Math.PI/2,true);}
- if(ns.filter(Boolean).length===1&&(x!==floor.entry.x||z!==floor.entry.z)&&(x!==floor.exit.x||z!==floor.exit.z)){let d=ns.findIndex(Boolean);let [dx,dz]=dirs[(d+2)%4];plane('door_wood',X+dx*(S/2-.025),0,Z+dz*(S/2-.025),2.14,2.45,Math.atan2(dx,-dz),true);}
+ if(ns.filter(Boolean).length===1&&(x!==floor.entry.x||z!==floor.entry.z)&&(x!==floor.exit.x||z!==floor.exit.z)){let d=ns.findIndex(Boolean);let [dx,dz]=dirs[(d+2)%4];floor.doors.set(x+','+z,{x,z,dir:(d+2)%4,kind:'room'});plane('door_wood',X+dx*(S/2-.025),0,Z+dz*(S/2-.025),2.14,2.45,Math.atan2(dx,-dz),true);}
 }
 // Use the existing stone textures to model a small stair landing against a sealed wall.
 // The traversable center stays flat; floor changes are explicit player actions.
@@ -68,6 +69,7 @@ function buildGeometry(){
   const point=(u,v,y)=>[X+rx*u+dx*v,y,Z+rz*u+dz*v];
   const boss=isExit&&level===config.floors;
   if(boss||(!isExit&&level===1)){
+   floor.doors.set(p.x+','+p.z,{x:p.x,z:p.z,dir:d,kind:boss?'boss':'entrance'});
    plane('door_wood',X+dx*(S/2-.035),0,Z+dz*(S/2-.035),2.14,2.45,Math.atan2(dx,-dz),true);
   }else{
    for(let i=0;i<3;i++){const a=.50+i*.29,b=a+.29,y=.12*(i+1);
@@ -81,8 +83,8 @@ function buildGeometry(){
  }
 }
 buildGeometry();
-const names=new Set(['floor_moss','floor_cracked','floor_plain','wall_plain','wall_moss','wall_cracked','lantern','ivy','crystal_blue','mushroom_red','mushroom_blue','arch_large','door_wood']);const textures={};
-await Promise.all([...names].map(name=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if((img.width&(img.width-1))===0&&(img.height&(img.height-1))===0){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const ext=gl.getExtension("EXT_texture_filter_anisotropic");if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textures[name]=t;resolve();};img.onerror=()=>reject(Error('素材の読込失敗: '+name));img.src='assets/runtime/'+name+'.png';}))); 
+const names=new Set(['floor_moss','floor_cracked','floor_plain','wall_plain','wall_moss','wall_cracked','lantern','ivy','crystal_blue','mushroom_red','mushroom_blue','arch_large','door_wood']);const textures={};let doorMapImage=null;
+await Promise.all([...names].map(name=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if((img.width&(img.width-1))===0&&(img.height&(img.height-1))===0){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const ext=gl.getExtension("EXT_texture_filter_anisotropic");if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textures[name]=t;if(name==='door_wood')doorMapImage=img;resolve();};img.onerror=()=>reject(Error('素材の読込失敗: '+name));img.src='assets/runtime/'+name+'.png';}))); 
 function uploadGeometry(){for(let b of batches.values()){b.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b.data),gl.STATIC_DRAW);b.count=b.data.length/8;delete b.data;}}uploadGeometry();
 const dynamic=gl.createBuffer();gl.enable(gl.DEPTH_TEST);gl.clearColor(.20,.20,.30,1);gl.uniform1i(loc.tex,0);
 function drawBuffer(buffer,count,name,sprite){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(let [k,size,offset] of [['pos',3,0],['uv',2,12],['norm',3,20]]){gl.enableVertexAttribArray(loc[k]);gl.vertexAttribPointer(loc[k],size,gl.FLOAT,false,32,offset);}gl.bindTexture(gl.TEXTURE_2D,textures[name]);gl.uniform1f(loc.sprite,sprite?1:0);gl.drawArrays(gl.TRIANGLES,0,count);}
@@ -113,13 +115,25 @@ function drawMap(c){
   ctx.strokeRect(ox+x*unit,oy+z*unit,unit,unit);
   if(f.found.has(key(x,z))){ctx.fillStyle='#d5d0c7';ctx.fillRect(ox+x*unit+.5,oy+z*unit+.5,unit-1,unit-1);}
  }
- for(const [p,label] of [[f.entry,n===1?'入':'↑'],[f.exit,n===config.floors?'扉':'↓']]){
-  if(!f.found.has(key(p.x,p.z)))continue;
+ // Draw the exact door locations used by the 3D renderer, but only after discovery.
+ for(const door of f.doors.values()){
+  if(!f.found.has(key(door.x,door.z)))continue;
+  const [dx,dz]=dirs[door.dir],current=n===level&&same(state,door);
+  const size=unit*(current?.80:.94),cx=ox+(door.x+.5+(current?dx*.26:0))*unit,cy=oy+(door.z+.5+(current?dz*.26:0))*unit;
+  ctx.save();ctx.fillStyle=door.kind==='boss'?'#765099':door.kind==='entrance'?'#5c796a':'#533a30';
+  ctx.fillRect(cx-size*.47,cy-size*.5,size*.94,size);
+  ctx.strokeStyle=door.kind==='boss'?'#e8b4ff':door.kind==='entrance'?'#b3e1ad':'#ffe4a5';ctx.lineWidth=Math.max(.65,size*.075);
+  ctx.strokeRect(cx-size*.44,cy-size*.47,size*.88,size*.94);
+  if(doorMapImage)ctx.drawImage(doorMapImage,cx-size*.40,cy-size*.43,size*.80,size*.86);
+  ctx.restore();
+ }
+ for(const [p,label] of [[f.entry,'↑'],[f.exit,'↓']]){
+  if(!f.found.has(key(p.x,p.z))||f.doors.has(key(p.x,p.z)))continue;
   ctx.fillStyle='#725296';ctx.fillRect(ox+p.x*unit+1,oy+p.z*unit+1,Math.max(1,unit-2),Math.max(1,unit-2));
   ctx.fillStyle='#fff5d9';ctx.font='bold '+Math.max(7,Math.floor(unit*.78))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,ox+(p.x+.5)*unit,oy+(p.z+.5)*unit);
  }
  if(n!==level)return;
- ctx.save();ctx.translate(ox+(state.x+.5)*unit,oy+(state.z+.5)*unit);ctx.rotate(state.dir*Math.PI/2);ctx.beginPath();ctx.moveTo(0,-unit*.54);ctx.lineTo(unit*.43,unit*.37);ctx.lineTo(0,unit*.15);ctx.lineTo(-unit*.43,unit*.37);ctx.closePath();ctx.fillStyle='#ffd058';ctx.fill();ctx.strokeStyle='#a76a2b';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
+ ctx.save();const hereDoor=f.doors.get(key(state.x,state.z)),away=hereDoor?dirs[hereDoor.dir]:[0,0];ctx.translate(ox+(state.x+.5-away[0]*.30)*unit,oy+(state.z+.5-away[1]*.30)*unit);if(hereDoor)ctx.scale(.62,.62);ctx.rotate(state.dir*Math.PI/2);ctx.beginPath();ctx.moveTo(0,-unit*.54);ctx.lineTo(unit*.43,unit*.37);ctx.lineTo(0,unit*.15);ctx.lineTo(-unit*.43,unit*.37);ctx.closePath();ctx.fillStyle='#ffd058';ctx.fill();ctx.strokeStyle='#a76a2b';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
 }
 function changeFloor(n,fromAbove){
  if(switching||motion||n<1||n>config.floors)return false;
@@ -170,7 +184,7 @@ function stopHeld(){held=null;clearTimeout(holdTimeout);document.querySelectorAl
 function beginHeld(action){if(held===action)return;stopHeld();held=action;move(action);document.querySelector(`[data-move="${action}"]`)?.classList.add('active');const again=()=>{if(held!==action)return;move(action);holdTimeout=setTimeout(again,80);};holdTimeout=setTimeout(again,380);}
 const keys={ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};addEventListener('keydown',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(e.key.toLowerCase()==='e'&&!$('panel').open){e.preventDefault();if(!e.repeat)useFloor();return;}if(!action||$('panel').open||switching)return;e.preventDefault();if(!e.repeat)beginHeld(action);});addEventListener('keyup',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(held===action)stopHeld();});addEventListener('blur',stopHeld);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHeld();});
 document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);beginHeld(b.dataset.move);});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,stopHeld);b.addEventListener('click',e=>{if(e.detail===0)move(b.dataset.move);});});
-function showPanel(type){stopHeld();let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫：階段・入口・扉<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><p>探索 Phase 2<br>宝箱・罠・戦闘は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';dialog.showModal();}
+function showPanel(type){stopHeld();let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：発見した扉（緑枠：入口、紫枠：最深部）<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><p>探索 Phase 2<br>宝箱・罠・戦闘は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';dialog.showModal();}
 $('closePanel').onclick=()=>$('panel').close();$('mapButton').onclick=()=>showPanel('map');document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
 function resize(){let scale=Math.min(devicePixelRatio||1,1.5,1500/Math.max(canvas.clientWidth,canvas.clientHeight));let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
 function frame(t){resize();let walk=0,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();if(same(state,floor.exit)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle;
