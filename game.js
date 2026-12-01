@@ -283,10 +283,10 @@ function death(reason='罠によって体力を失った。'){
 }
 $('p3Restart').onclick=()=>{try{sessionStorage.setItem('nyan-dungeon-restart',mode);}catch{}window.location.reload();};
 // Use the new approved art if installed. Until then display only real existing chest/gear art and FX.
-const survivalArt=new Map();
+const survivalArt=new Map(),survivalArtMissing=new Set();
 for(const type of ['mimic','slime','bat','golem'])for(const frame of ['idle','attack','hurt','defeat']){
  const name=type+'_'+frame,img=new Image();
- img.onload=()=>survivalArt.set(name,img.src);img.onerror=()=>{};
+ img.onload=()=>{survivalArt.set(name,img.src);survivalArtMissing.delete(name);};img.onerror=()=>survivalArtMissing.add(name);
  img.src='assets/phase35/'+name+'.png';
 }
 function setEnemyArt(b,frame){
@@ -297,7 +297,7 @@ function setEnemyArt(b,frame){
 function renderBattle(b,phase,label,damage){
  const el=$('p35Battle');el.className='p35-battle '+phase+' '+b.type;
  $('p35BattleText').textContent=label;$('p35Damage').textContent=damage||'';
- setEnemyArt(b,phase==='strike'?'hurt':phase==='finish'?'defeat':phase==='attack'?'attack':'idle');
+ setEnemyArt(b,phase==='strike'||phase==='recoil'?'hurt':phase==='finish'?'defeat':phase==='attack'||phase==='fatal'?'attack':'idle');
  const gear=$('p35Gear');const id=phase==='attack'&&b.guard?b.shield:phase==='strike'?b.weapon:null;
  gear.hidden=!id;if(id)gear.src=I.ITEMS[id].image;
  // Re-trigger the short CSS beat even when successive phases are identical.
@@ -306,7 +306,7 @@ function renderBattle(b,phase,label,damage){
  if(phase==='attack'){shakeUntil=performance.now()+170;alertUntil=performance.now()+380;}
 }
 function beginBattle(b){
- stopHeld();battle=b;b.last=performance.now();b.elapsed=0;b.index=0;
+ stopHeld();battle=b;b.last=performance.now();b.elapsed=0;b.index=0;b.phases=battlePhases(b);
  $('p35Battle').hidden=false;$('floorAction').disabled=true;
  renderBattle(b,'ambush',b.type==='mimic'?'ミミックだ！！':b.name+'の奇襲！','');
  updateHP();
@@ -320,20 +320,24 @@ function triggerEnemy(e){
  const result=V.encounter(player,e,I);if(!result)return false;
  beginBattle({...result,type:e.type,name:V.ENEMIES[e.type].name});return true;
 }
+// Build the timeline once per encounter. A fatal ambush never uses the enemy defeat frame.
+function battlePhases(b){
+ const phases=[{at:0,phase:'ambush',label:b.type==='mimic'?'ミミックだ！！':b.name+'の奇襲！'}];
+ if(b.type==='mimic'||b.fatal){
+  phases.push({at:.25,phase:'attack',label:b.type==='mimic'?'宝箱が飛びかかってきた！':'体力不足で奇襲を防げない！',damage:'HP −'+b.loss});
+  if(!b.fatal&&b.type==='mimic')phases.push({at:.53,phase:'recoil',label:'ミミックが後ずさりした！'});
+ }else{
+  // Pair attacks and counterattacks across the interval; preserve the existing damage and duration.
+  for(let i=0;i<b.strikes;i++)phases.push({at:.18+.49*(i+.5)/b.strikes,phase:'strike',label:'反撃！'});
+  for(let i=0;i<b.retaliations;i++){const loss=Math.min(b.perHit,Math.max(0,b.loss-i*b.perHit));phases.push({at:.10+.53*(i+.15)/b.retaliations,phase:'attack',label:b.guard?'ガード！':'被弾！',damage:loss?'HP −'+loss:'ダメージ 0'});}
+ }
+ phases.push({at:b.duration<=1000?.71:.80,phase:b.fatal?'fatal':'finish',label:b.fatal?'冒険失敗…':b.type==='mimic'?'ミミックは逃げ去った！':'撃破！',damage:b.fatal?'':b.loss?'合計 HP −'+b.loss:'ダメージ 0'});
+ return phases.sort((a,c)=>a.at-c.at);
+}
 function tickBattle(t){
  const b=battle;if(!b)return;
- b.elapsed+=Math.min(100,Math.max(0,t-b.last));b.last=t;
- const p=Math.min(1,b.elapsed/b.duration);
- // A timeline of weapon swings and enemy impacts, rather than a pre-rendered cutscene.
- const phases=[];
- phases.push({at:0,phase:'ambush',label:b.type==='mimic'?'ミミックだ！！':b.name+'の奇襲！'});
- if(b.type==='mimic'||b.fatal)phases.push({at:.28,phase:'attack',label:b.type==='mimic'?'宝箱が飛びかかってきた！':'体力不足で奇襲を防げない！',damage:'HP −'+b.loss});
- else{
-  for(let i=0;i<b.strikes;i++)phases.push({at:.13+.64*(i+.1)/b.strikes,phase:'strike',label:'反撃！'});
-  for(let i=0;i<b.retaliations;i++){const loss=Math.min(b.perHit,Math.max(0,b.loss-i*b.perHit));phases.push({at:.10+.64*(i+.45)/b.retaliations,phase:'attack',label:b.guard?'ガード！':'被弾！',damage:loss?'HP −'+loss:'ダメージ 0'});}
- }
- phases.push({at:.83,phase:'finish',label:b.fatal?'冒険失敗…':b.type==='mimic'?'ミミックは逃げ去った！':'撃破！',damage:b.fatal?'':b.loss?'合計 HP −'+b.loss:'ダメージ 0'});
- phases.sort((a,c)=>a.at-c.at);
+ b.elapsed+=Math.min(65,Math.max(0,t-b.last));b.last=t;
+ const p=Math.min(1,b.elapsed/b.duration),phases=b.phases;
  let index=0;for(let i=1;i<phases.length;i++)if(p>=phases[i].at)index=i;
  if(index!==b.index){b.index=index;const q=phases[index];renderBattle(b,q.phase,q.label,q.damage);}
  if(p<1)return;
@@ -363,7 +367,7 @@ function frame(t){resize();tickBattle(t);const stair=tickStairs(t);let walk=stai
  let r=[Math.cos(pose.yaw),0,Math.sin(pose.yaw)],n=[Math.sin(pose.yaw),0,-Math.cos(pose.yaw)];for(let o of objects){if((o.x-pose.x)**2+(o.z-pose.z)**2>400)continue;let a=[o.x-r[0]*o.w/2,o.y,o.z-r[2]*o.w/2],b=[o.x+r[0]*o.w/2,o.y,o.z+r[2]*o.w/2],p=[a,b,[b[0],o.y+o.h,b[2]],[a[0],o.y+o.h,a[2]]],u=[[0,1],[1,1],[1,0],[0,0]],data=[];for(let i of [0,1,2,0,2,3])data.push(...p[i],...u[i],...n);gl.bindBuffer(gl.ARRAY_BUFFER,dynamic);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);drawBuffer(dynamic,6,o.name,true);}
  requestAnimationFrame(frame);}
 // Small read-only debug surface for automated smoke tests.
-window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle,deathReason,assetMissing:missingArt.slice()}),move,reset,get grid(){return GRID.slice();}};
+window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle,deathReason,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
 // Debug only: no buttons, no network or persistent effects; opt in via query string.
 if(new URLSearchParams(window.location.search).get('debug')==='phase35')window.nyanSurvivalDebug={setHPPercent(v){if(player.dead||battle||switching||motion||$('panel').open)return false;const percent=Number(v),max=I.stats(player).maxHp;player.hp=Math.max(1,Math.min(max,percent>=50?Math.ceil(max*percent/100):Math.floor(max*percent/100)));if(!Number.isFinite(player.hp))player.hp=I.stats(player).maxHp;updateHP();return player.hp;},forceNextMimic(){if(player.dead||battle)return false;debugMimic=true;return true;},forceEnemy(type='slime'){if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil||!V.TYPES.includes(type))return false;return triggerEnemy({id:'debug',type});}};
 reveal();loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);

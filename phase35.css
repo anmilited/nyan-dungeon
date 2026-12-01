@@ -31,3 +31,12 @@
 @keyframes p35-particle{0%{opacity:1;transform:rotate(calc(var(--i)*36deg)) translateX(0)}100%{opacity:0;transform:rotate(calc(var(--i)*36deg)) translateX(min(20vw,100px))}}
 @media(orientation:landscape) and (max-height:500px){#p35Battle{padding:3vh 12px 5vh}.p35-stage{height:54vh;width:56vh}#p35Warning{top:26%}}
 @media(prefers-reduced-motion:reduce){#p35Battle *,#p35Battle{animation:none!important}.p35-danger .vignette{box-shadow:none}}
+
+/* Sprite polish: the defeated pose remains visible even in the shortest encounter. */
+.p35-battle.recoil.pulse #p35Enemy{animation:p35-recoil .28s ease-out both}
+.p35-battle.fatal.pulse #p35Enemy{animation:p35-fatal .26s ease-out both}
+.p35-battle.fatal{background:radial-gradient(ellipse,#4c132a20,#260d20c4)}
+.p35-battle.finish.pulse #p35Enemy{animation:p35-vanish .24s ease-in forwards}
+@keyframes p35-recoil{0%{transform:scale(1.08)}100%{transform:scale(.86) translateY(3%)}}
+@keyframes p35-fatal{0%{transform:scale(1.04)}100%{transform:scale(1.22)}}
+@media(prefers-reduced-motion:reduce){#p35Battle *,#p35Battle{animation:none!important}}
