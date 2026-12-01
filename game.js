@@ -135,18 +135,45 @@ function drawMap(c){
  if(n!==level)return;
  ctx.save();const hereDoor=f.doors.get(key(state.x,state.z)),away=hereDoor?dirs[hereDoor.dir]:[0,0];ctx.translate(ox+(state.x+.5-away[0]*.30)*unit,oy+(state.z+.5-away[1]*.30)*unit);if(hereDoor)ctx.scale(.62,.62);ctx.rotate(state.dir*Math.PI/2);ctx.beginPath();ctx.moveTo(0,-unit*.54);ctx.lineTo(unit*.43,unit*.37);ctx.lineTo(0,unit*.15);ctx.lineTo(-unit*.43,unit*.37);ctx.closePath();ctx.fillStyle='#ffd058';ctx.fill();ctx.strokeStyle='#a76a2b';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
 }
+// Three silent stair steps; swap geometry only after a fully black frame.
+// Keep the existing movement, floor memory and destination rules.
+let stairTravel=null;
+const STAIR_BEAT=200, STAIR_RAMP=115, STAIR_DARKNESS=[0,.33,.67,1];
+function stairSample(elapsed){
+ const beat=Math.max(0,Math.min(2,Math.floor(elapsed/STAIR_BEAT)));
+ const within=Math.max(0,Math.min(STAIR_BEAT,elapsed-beat*STAIR_BEAT));
+ const p=Math.min(1,within/STAIR_RAMP),ease=p*p*(3-2*p);
+ return {opacity:STAIR_DARKNESS[beat]+(STAIR_DARKNESS[beat+1]-STAIR_DARKNESS[beat])*ease,step:beat+ease,bump:Math.sin(p*Math.PI)};
+}
 function changeFloor(n,fromAbove){
  if(switching||motion||n<1||n>config.floors)return false;
  switching=true;stopHeld();$('floorAction').disabled=true;
- const curtain=$('floorFade');curtain.classList.add('active');
- const delay=matchMedia('(prefers-reduced-motion: reduce)').matches?0:180;
- setTimeout(()=>{try{
-  const next=floorAt(n);level=n;floor=next;GRID=next.grid;spawn={...next.entry};found=next.found;
-  state={...(fromAbove?next.entry:next.exit)};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
-  buildGeometry();uploadGeometry();mapLevel=level;mapZoom=1;mapX=mapY=0;reveal();notify('地下'+level+'階に到着！');
- }catch(err){console.error(err);$('loading').hidden=false;$('loading').textContent='階層の読み込みに失敗しました: '+err.message;}
- finally{curtain.classList.remove('active');switching=false;$('floorAction').disabled=false;}},delay);
+ const curtain=$('floorFade');curtain.style.opacity='0';curtain.classList.add('active');
+ stairTravel={n,fromAbove,start:performance.now(),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,phase:'steps'};
  return true;
+}
+function tickStairs(t){
+ const s=stairTravel;if(!s)return {y:0,pitch:0,walk:0};
+ const curtain=$('floorFade');
+ if(s.phase==='steps'){
+  const elapsed=Math.max(0,t-s.start),q=stairSample(elapsed);
+  if(s.reduced||elapsed>=STAIR_BEAT*3){curtain.style.opacity='1';s.phase='black';return {y:0,pitch:0,walk:0};}
+  curtain.style.opacity=String(q.opacity);
+  const sign=s.fromAbove?-1:1;
+  return bob?{y:sign*(q.step*.036+q.bump*.012),pitch:sign*.035*q.bump,walk:q.bump*.65}:{y:0,pitch:0,walk:0};
+ }
+ if(s.phase==='black'){
+  try{
+   const next=floorAt(s.n);level=s.n;floor=next;GRID=next.grid;spawn={...next.entry};found=next.found;
+   state={...(s.fromAbove?next.entry:next.exit)};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
+   buildGeometry();uploadGeometry();mapLevel=level;mapZoom=1;mapX=mapY=0;reveal();
+  }catch(err){console.error(err);$('loading').hidden=false;$('loading').textContent='階層の読み込みに失敗しました: '+err.message;s.failed=true;}
+  // Let the renderer draw the destination for one full frame behind the curtain.
+  s.phase='reveal';return {y:0,pitch:0,walk:0};
+ }
+ curtain.classList.remove('active');curtain.style.opacity='0';stairTravel=null;switching=false;$('floorAction').disabled=false;
+ if(!s.failed)notify('地下'+level+'階に到着！');
+ return {y:0,pitch:0,walk:0};
 }
 function useFloor(){
  if(switching||motion||$('panel').open)return;
@@ -184,12 +211,12 @@ function stopHeld(){held=null;clearTimeout(holdTimeout);document.querySelectorAl
 function beginHeld(action){if(held===action)return;stopHeld();held=action;move(action);document.querySelector(`[data-move="${action}"]`)?.classList.add('active');const again=()=>{if(held!==action)return;move(action);holdTimeout=setTimeout(again,80);};holdTimeout=setTimeout(again,380);}
 const keys={ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};addEventListener('keydown',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(e.key.toLowerCase()==='e'&&!$('panel').open){e.preventDefault();if(!e.repeat)useFloor();return;}if(!action||$('panel').open||switching)return;e.preventDefault();if(!e.repeat)beginHeld(action);});addEventListener('keyup',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(held===action)stopHeld();});addEventListener('blur',stopHeld);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHeld();});
 document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);beginHeld(b.dataset.move);});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,stopHeld);b.addEventListener('click',e=>{if(e.detail===0)move(b.dataset.move);});});
-function showPanel(type){stopHeld();let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図',returnTitle:'タイトルへ戻る'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：発見した扉（緑枠：入口、紫枠：最深部）<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><button id="returnTitle" type="button">タイトルへ戻る</button><p>探索 Phase 2<br>宝箱・罠・戦闘は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};$('returnTitle').onclick=()=>showPanel('returnTitle');}else if(type==='returnTitle'){body.innerHTML='<p>タイトルへ戻りますか？</p><p class="return-title-warning">現在の冒険と探索記録はリセットされます。</p><div class="return-title-actions"><button id="cancelReturnTitle" type="button">キャンセル</button><button id="confirmReturnTitle" type="button">タイトルへ戻ります</button></div>';$('cancelReturnTitle').onclick=()=>showPanel('menu');$('confirmReturnTitle').onclick=()=>{const confirm=$('confirmReturnTitle');if(confirm.disabled)return;confirm.disabled=true;$('cancelReturnTitle').disabled=true;stopHeld();window.location.reload();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';if(!dialog.open)dialog.showModal();if(type==='returnTitle')$('cancelReturnTitle').focus({preventScroll:true});}
+function showPanel(type){if(switching)return;stopHeld();let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図',returnTitle:'タイトルへ戻る'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：発見した扉（緑枠：入口、紫枠：最深部）<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><button id="returnTitle" type="button">タイトルへ戻る</button><p>探索 Phase 2<br>宝箱・罠・戦闘は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};$('returnTitle').onclick=()=>showPanel('returnTitle');}else if(type==='returnTitle'){body.innerHTML='<p>タイトルへ戻りますか？</p><p class="return-title-warning">現在の冒険と探索記録はリセットされます。</p><div class="return-title-actions"><button id="cancelReturnTitle" type="button">キャンセル</button><button id="confirmReturnTitle" type="button">タイトルへ戻ります</button></div>';$('cancelReturnTitle').onclick=()=>showPanel('menu');$('confirmReturnTitle').onclick=()=>{const confirm=$('confirmReturnTitle');if(confirm.disabled)return;confirm.disabled=true;$('cancelReturnTitle').disabled=true;stopHeld();window.location.reload();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';if(!dialog.open)dialog.showModal();if(type==='returnTitle')$('cancelReturnTitle').focus({preventScroll:true});}
 $('closePanel').onclick=()=>$('panel').close();$('mapButton').onclick=()=>showPanel('map');document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
 function resize(){let scale=Math.min(devicePixelRatio||1,1.5,1500/Math.max(canvas.clientWidth,canvas.clientHeight));let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
-function frame(t){resize();let walk=0,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();if(same(state,floor.exit)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle;
+function frame(t){resize();const stair=tickStairs(t);let walk=stair.walk,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();if(same(state,floor.exit)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle+stair.y;
  $('ears').style.transform=`translate(-50%,${bob?Math.abs(walk)*9+Math.sin(t*.002)*1.1:0}px) rotate(${bob?sway*1.5:0}deg)`;$('ears').classList.toggle('alert',t<alertUntil);
- gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(loc.eye,pose.x,camY,pose.z);gl.uniform1f(loc.yaw,pose.yaw);gl.uniform1f(loc.pitch,.085+(bob?walk*.004:0));let aspect=canvas.width/canvas.height;gl.uniform1f(loc.aspect,aspect);gl.uniform1f(loc.tanfov,Math.tan((aspect<1?72:65)*Math.PI/360));
+ gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(loc.eye,pose.x,camY,pose.z);gl.uniform1f(loc.yaw,pose.yaw);gl.uniform1f(loc.pitch,.085+(bob?walk*.004:0)+stair.pitch);let aspect=canvas.width/canvas.height;gl.uniform1f(loc.aspect,aspect);gl.uniform1f(loc.tanfov,Math.tan((aspect<1?72:65)*Math.PI/360));
  let nearest=lamps.slice().sort((a,b)=>(a.x-pose.x)**2+(a.z-pose.z)**2-((b.x-pose.x)**2+(b.z-pose.z)**2)).slice(0,16);let ls=new Float32Array(64),cs=new Float32Array(48);nearest.forEach((l,i)=>{ls.set([l.x,l.y,l.z,l.intensity],i*4);cs.set(l.col,i*3);});gl.uniform4fv(loc['lights[0]'],ls);gl.uniform3fv(loc['colors[0]'],cs);
  for(let b of batches.values())drawBuffer(b.buffer,b.count,b.name,b.sprite);
  let r=[Math.cos(pose.yaw),0,Math.sin(pose.yaw)],n=[Math.sin(pose.yaw),0,-Math.cos(pose.yaw)];for(let o of objects){if((o.x-pose.x)**2+(o.z-pose.z)**2>400)continue;let a=[o.x-r[0]*o.w/2,o.y,o.z-r[2]*o.w/2],b=[o.x+r[0]*o.w/2,o.y,o.z+r[2]*o.w/2],p=[a,b,[b[0],o.y+o.h,b[2]],[a[0],o.y+o.h,a[2]]],u=[[0,1],[1,1],[1,0],[0,0]],data=[];for(let i of [0,1,2,0,2,3])data.push(...p[i],...u[i],...n);gl.bindBuffer(gl.ARRAY_BUFFER,dynamic);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);drawBuffer(dynamic,6,o.name,true);}

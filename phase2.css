@@ -11,8 +11,8 @@
 .difficulty-picker input:focus-visible+span{outline:3px solid #fff4ba}
 .floor-action{position:absolute;z-index:4;left:50%;top:58%;transform:translate(-50%,-50%);border:2px solid #fff1c8;border-radius:30px;background:linear-gradient(#ffe6b8,#edafae);color:#754538;box-shadow:0 3px 0 #8b593e,0 4px 12px #291d2c77;padding:11px 20px;font-weight:900;font-size:clamp(14px,2.3vw,21px);white-space:nowrap}
 .floor-action[hidden]{display:none}.floor-action:active{filter:brightness(1.12)}
-.floor-fade{position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none;background:#372d3e;transition:opacity 180ms ease}
-.floor-fade.active{opacity:1;pointer-events:auto}
+.floor-fade{position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none;background:#000;transition:none}
+.floor-fade.active{pointer-events:auto}
 #panelBody .map-tools{display:flex;align-items:center;gap:8px;justify-content:center}
 #panelBody .map-tools label{padding:0;border:0}
 #panelBody .map-tools select{font:inherit;color:#674530;background:#fff4db;border:1px solid #ad855c;border-radius:8px;padding:7px}
