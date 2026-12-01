@@ -64,13 +64,13 @@
  function openMimic(p,d,I){
   if(p.dead||!d.unlocked||d.opened||!d.mimic)return null;
   const s=I.stats(p),loss=Math.min(p.hp,Math.max(1,Math.round(s.maxHp*.30)-s.defense-s.trapReduction));
-  d.opened=true;d.mimicTriggered=true;p.hp=Math.max(0,p.hp-loss);p.dead=p.hp===0;
+  d.opened=true;d.mimicTriggered=true;if(p.history&&d.chestId&&!p.history.mimics.includes(d.chestId))p.history.mimics.push(d.chestId);p.hp=Math.max(0,p.hp-loss);p.dead=p.hp===0;
   return {loss,dead:p.dead};
  }
  function plan(p,e,I,mode='normal'){
   const s=I.stats(p),enemy=ENEMIES[e.type];if(!enemy)throw Error('unknown enemy');
   const strikes=Math.max(1,Math.ceil(enemy.hp/s.attack)),duration=Math.max(800,Math.min(5000,Math.round(5000*(enemy.hp/45)*Math.pow(10/s.attack,1.7))));
-  const retaliations=Math.max(1,Math.ceil(duration/1050)),perHit=Math.max(0,(mode==='easy'&&!p.equipment.weapon?Math.ceil(enemy.attack*.5):enemy.attack)-s.defense),fatal=p.hp*2<s.maxHp;
+  const retaliations=Math.max(1,Math.ceil(duration/1050)),perHit=Math.max(0,(mode==='easy'?Math.ceil(enemy.attack*.5):enemy.attack)-s.defense),fatal=p.hp*2<s.maxHp;
   const loss=fatal?p.hp:Math.min(Math.max(0,p.hp-1),retaliations*perHit);
   return {fatal,loss,duration:fatal?1250:duration,strikes:fatal?0:strikes,retaliations:fatal?1:retaliations,perHit,guard:!!p.equipment.shield,weapon:p.equipment.weapon,shield:p.equipment.shield,hpBefore:p.hp,maxHp:s.maxHp};
  }
