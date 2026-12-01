@@ -5,9 +5,9 @@ const $=id=>document.getElementById(id), canvas=$('scene'), gl=canvas.getContext
 const loading=$('loading');if(!gl){loading.textContent='WebGLを有効にしてください。';return;}
 const maze=window.NyanMaze, mode=Object.hasOwn(maze.MODES,window.nyanDifficulty)?window.nyanDifficulty:'easy', config=maze.MODES[mode];
 const E=window.NyanEvents,P=window.NyanPuzzles,I=window.NyanItems,U=window.NyanPhase3UI,V=window.NyanSurvival,player=I.newPlayer();
-const seed=crypto.getRandomValues(new Uint32Array(1))[0],floors=new Map();
+const seed=crypto.getRandomValues(new Uint32Array(1))[0],floors=new Map(),roam=V.newRoamState();
 let level=1;
-function floorAt(n){if(!floors.has(n))floors.set(n,V.populate(E.populate(maze.generate(seed,n,mode),seed,mode,maze),seed));return floors.get(n);}
+function floorAt(n){if(!floors.has(n))floors.set(n,V.populate(E.populate(maze.generate(seed,n,mode),seed,mode,maze),seed,mode));return floors.get(n);}
 let floor=floorAt(level),GRID=floor.grid,spawn={...floor.entry};
 const S=2.85,H=2.95,dirs=maze.DIRS;
 const open=(x,z)=>GRID[z]?.[x]==='.';
@@ -207,7 +207,7 @@ function tickStairs(t){
 function useFloor(){
  if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil)return;
  if(same(state,floor.exit)){
-  const guard=V.exitGuard(floor,state);if(guard&&triggerEnemy(guard))return;
+  const guard=V.exitGuard(floor,state,roam);if(guard&&triggerEnemy(guard))return;
   if(level===config.floors){notify('最深部に到着！ ボス戦は今後実装予定');return;}
   changeFloor(level+1,true);
  }else if(level>1&&same(state,floor.entry))changeFloor(level-1,false);else interact();
@@ -314,12 +314,13 @@ function beginBattle(b){
 }
 function triggerMimic(d){
  const result=V.openMimic(player,d,I);if(!result)return false;
+ V.rest(floor,roam);
  rebuild();reveal();beginBattle({...result,type:'mimic',name:'ミミック',rarity:d.rarity,duration:1450,guard:false,weapon:null,shield:null,fatal:result.dead,strikes:0,retaliations:1});
  return true;
 }
 function triggerEnemy(e){
- const result=V.encounter(player,e,I);if(!result)return false;
- if(floor.enemies.includes(e))floor.encounters++;
+ const result=V.encounter(player,e,I,mode);if(!result)return false;
+ if(floor.enemies.includes(e))V.recordEncounter(floor,roam);else V.rest(floor,roam);
  beginBattle({...result,type:e.type,name:V.ENEMIES[e.type].name});return true;
 }
 // Build the timeline once per encounter. A fatal ambush never uses the enemy defeat frame.
@@ -352,7 +353,7 @@ function landingFor(n,t){const f=floorAt(n),choices=V.safeLandings(f).filter(p=>
  const dir=dirs.findIndex(([dx,dz])=>f.grid[p.z+dz]?.[p.x+dx]==='.'&&!f.gates.some(d=>!d.unlocked&&d.x===p.x+dx&&d.z===p.z+dz));return {x:p.x,z:p.z,dir:dir<0?0:dir};}
 function onEnter(){
  if(player.dead||battle)return;
- const e=V.advance(floor,seed,state);
+ const e=V.advance(floor,seed,state,roam);
  const t=floor.traps.find(t=>!t.triggered&&same(state,t));if(!t){if(e)triggerEnemy(e);return;}
  const loss=I.hit(player,t);if(loss===null)return;stopHeld();rebuild();reveal();alertUntil=performance.now()+800;
  const name=E.TRAPS[t.type].name;
@@ -370,7 +371,7 @@ function frame(t){resize();tickBattle(t);const stair=tickStairs(t);let walk=stai
  let r=[Math.cos(pose.yaw),0,Math.sin(pose.yaw)],n=[Math.sin(pose.yaw),0,-Math.cos(pose.yaw)];for(let o of objects){if((o.x-pose.x)**2+(o.z-pose.z)**2>400)continue;let a=[o.x-r[0]*o.w/2,o.y,o.z-r[2]*o.w/2],b=[o.x+r[0]*o.w/2,o.y,o.z+r[2]*o.w/2],p=[a,b,[b[0],o.y+o.h,b[2]],[a[0],o.y+o.h,a[2]]],u=[[0,1],[1,1],[1,0],[0,0]],data=[];for(let i of [0,1,2,0,2,3])data.push(...p[i],...u[i],...n);gl.bindBuffer(gl.ARRAY_BUFFER,dynamic);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);drawBuffer(dynamic,6,o.name,true);}
  requestAnimationFrame(frame);}
 // Small read-only debug surface for automated smoke tests.
-window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle,deathReason,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
+window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle,deathReason,roamSteps:roam.steps,floorSteps:floor.roamTurn,encounterCooldown:Math.max(0,roam.safeUntil-roam.steps),floorEncounters:floor.encounters,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
 // Debug only: no buttons, no network or persistent effects; opt in via query string.
 if(new URLSearchParams(window.location.search).get('debug')==='phase35')window.nyanSurvivalDebug={setHPPercent(v){if(player.dead||battle||switching||motion||$('panel').open)return false;const percent=Number(v),max=I.stats(player).maxHp;player.hp=Math.max(1,Math.min(max,percent>=50?Math.ceil(max*percent/100):Math.floor(max*percent/100)));if(!Number.isFinite(player.hp))player.hp=I.stats(player).maxHp;updateHP();return player.hp;},forceNextMimic(){if(player.dead||battle)return false;debugMimic=true;return true;},forceEnemy(type='slime'){if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil||!V.TYPES.includes(type))return false;return triggerEnemy({id:'debug',type});}};
 reveal();loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
