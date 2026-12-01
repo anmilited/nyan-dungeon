@@ -1,0 +1,72 @@
+'use strict';
+(function(root){
+const P=root.NyanPuzzles,I=root.NyanItems,E=root.NyanEvents,$=id=>document.getElementById(id);
+const art=(name,cls='p3-art')=>'<img draggable="false" class="'+cls+'" src="assets/phase3/'+name+'.png" alt="" onerror="this.hidden=true">';
+const tier=['木の封印','鉄の封印','魔法の封印','古代の封印'],rarity=['通常','レア','伝説'];
+const names={attack:'攻撃',defense:'防御',maxHp:'最大HP',trapReduction:'罠軽減',heal:'回復'};
+const statText=d=>Object.entries(d.stats).map(([k,v])=>names[k]+(k==='heal'?' ':' +')+(v==='full'?'全回復':v)).join(' / ');
+function itemCard(id,count,buttons=''){const d=I.ITEMS[id];return '<article class="p3-item rarity-'+d.rarity+'">'+art(id)+'<div><small>'+rarity[d.rarity]+'</small><strong>'+d.name+(count>1?' ×'+count:'')+'</strong><span>'+statText(d)+'</span>'+(d.skillName?'<span>固有技：'+d.skillName+'（戦闘実装予定）</span>':'')+buttons+'</div></article>';}
+function panel(title,html){$('panelTitle').textContent=title;$('panelBody').innerHTML=html;const d=$('panel');if(!d.open)d.showModal();}
+function puzzleFor(d){if(!d.puzzle)d.puzzle=P.make(d.type,d.seed,d.tier);if(d.puzzleState===null)d.puzzleState=P.clone(d.puzzle.initial);return d.puzzle;}
+function cluesFor(f,d){const p=puzzleFor(d),h=f.hints.filter(x=>x.doorId===d.id);return h.flatMap((x,i)=>x.discovered?p.clues.filter((_,j)=>j%h.length===i):[]);}
+function hintText(f,h){const d=f.gates.find(x=>x.id===h.doorId),p=puzzleFor(d),all=f.hints.filter(x=>x.doorId===d.id),i=all.indexOf(h);return {d,clues:p.clues.filter((_,j)=>j%all.length===i)};}
+function clueHTML(c){return c.length?'<ul class="p3-clues">'+c.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="p3-muted">まだ石板を読んでいないよ。同じ階層を探そう。</p>';}
+function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
+ let message='';
+ function render(){
+ const s=d.puzzleState,t=d.type;
+ let html='<div class="p3-banner">'+art(t==='statue'?'statue':t==='crystal'?'crystal_blue':t==='weight'?'crate':t==='gear'?'gear':'tablet')+'<div><strong>'+tier[d.tier]+'・'+E.NAMES[t]+'</strong><small>'+d.id+' / ヒント '+f.hints.filter(x=>x.doorId===d.id&&x.discovered).length+' / '+f.hints.filter(x=>x.doorId===d.id).length+'</small></div></div>';
+ html+='<details class="p3-hints" open><summary>発見したヒント</summary>'+clueHTML(cluesFor(f,d))+'</details>';
+ if(t==='emblem'||t==='statue'){
+ html+='<p>装置を押して時計回りに回転。すべての関係を合わせよう。</p><div class="p3-dials">'+s.map((v,i)=>'<button class="p3-dial" data-dial="'+i+'"><span>'+ (i+1)+'番</span><div class="p3-disc" style="--angle:'+v*360/p.labels.length+'deg">'+art(t==='statue'?'statue':'tablet')+'<i></i></div><b>'+p.labels[v]+'</b></button>').join('')+'</div><small>時計回りの順：'+p.labels.join(' → ')+'</small>';
+ }else if(t==='crystal'){
+ html+='<p>条件から起動順を推理しよう。</p><div class="p3-dials">'+p.labels.map((v,i)=>'<button class="p3-crystal" style="--gem:'+P.COL[i]+'" data-crystal="'+i+'" '+(s.includes(i)?'disabled':'')+'>'+art(['crystal_red','crystal_blue','crystal_green'][i%3])+'<b>'+v+'</b><small>'+(s.includes(i)?(s.indexOf(i)+1)+'番':'未起動')+'</small></button>').join('')+'</div><p>起動順：'+(s.map(i=>p.labels[i]).join(' → ')||'まだなし')+'</p>';
+ }else{
+ const size=p.size,trace=t==='light'?P.trace(p,s):null,mesh=t==='gear'?P.gears(p,s):null;
+ html+='<p>'+(t==='light'?'鏡を回して光源と受光器をつなぐ。':t==='weight'?'隣のマスを押すか、方向ボタンで移動。箱をすべて床スイッチへ。':'軸を押して歯車を付け外し。残り '+(p.limit-s.length)+' 個。')+'</p>';
+ html+='<div class="p3-board" style="--cols:'+size+'">';
+ for(let i=0;i<size*size;i++){
+ let label='',cls='',img='',enabled=false;
+ if(t==='light'){
+ const m=p.mirrors.findIndex(a=>a.id===i),a=p.source.z*size+p.source.x,b=p.target.z*size+p.target.x;
+ if(i===a){label='光源';cls='source';}else if(i===b){label='受光';cls='target';}else if(p.walls.includes(i)){cls='wall';label='岩';}
+ else if(m>=0){enabled=true;cls='mirror';label=s[m]===0?'/':'\\';}
+ if(trace.cells.includes(i))cls+=' lit';
+ }else if(t==='weight'){
+ if(p.walls.includes(i)){cls='wall';}else{enabled=true;if(p.targets.includes(i)){cls='target';img=art('switch','p3-cell-art');}if(s.boxes.includes(i)){cls+=' crate';img=art('crate','p3-cell-art');label='箱';}if(i===s.player){img='<img draggable="false" src="assets/runtime/portrait.png" class="p3-cell-art" alt="">';label='自';}}
+ }else{if(i===p.start){label='始';cls='source';}else if(i===p.target){label='終';cls='target';}else if(p.axes.includes(i)){enabled=true;label=s.includes(i)?'歯':'軸';cls=s.includes(i)?'geared':'axle';if(s.includes(i))img=art('gear','p3-cell-art');}if(mesh.rot.has(i)){cls+=' lit';label+=mesh.rot.get(i)?' ↶':' ↷';}}
+ html+='<button type="button" class="p3-cell '+cls+'" data-cell="'+i+'" '+(enabled?'':'disabled')+' aria-label="マス '+(i+1)+' '+label+'">'+img+'<span>'+label+'</span></button>';
+ }
+ html+='</div>';
+ if(t==='weight')html+='<div class="p3-move">'+['上','右','下','左'].map((x,i)=>'<button data-push="'+i+'">'+x+'</button>').join('')+'</div>';
+ }
+ html+='<p class="p3-result" aria-live="polite">'+message+'</p><div class="p3-actions"><button id="p3Reset">最初から</button><button id="p3Check">封印を解く</button></div>';
+ panel(E.NAMES[t],html);
+ const handle=(selector,cb)=>document.querySelectorAll(selector).forEach(el=>el.onclick=()=>{message='';cb(Number(el.dataset[selector.slice(6,-1)]));render();});
+ document.querySelectorAll('[data-dial]').forEach(b=>b.onclick=()=>{const i=+b.dataset.dial;s[i]=(s[i]+1)%p.labels.length;message='';render();});
+ document.querySelectorAll('[data-crystal]').forEach(b=>b.onclick=()=>{s.push(+b.dataset.crystal);message='';render();});
+ document.querySelectorAll('[data-cell]').forEach(b=>b.onclick=()=>{let i=+b.dataset.cell;if(t==='light'){const j=p.mirrors.findIndex(x=>x.id===i);if(j>=0)s[j]^=1;}else if(t==='gear'){let j=s.indexOf(i);if(j>=0)s.splice(j,1);else if(s.length<p.limit)s.push(i);else message='歯車が足りないよ。外してみよう。';}else if(t==='weight'){let dx=i%p.size-s.player%p.size,dz=Math.floor(i/p.size)-Math.floor(s.player/p.size),j=[[0,-1],[1,0],[0,1],[-1,0]].findIndex(a=>a[0]===dx&&a[1]===dz);if(j>=0)d.puzzleState=P.weightMove(p,s,j);}render();});
+ document.querySelectorAll('[data-push]').forEach(b=>b.onclick=()=>{d.puzzleState=P.weightMove(p,d.puzzleState,+b.dataset.push);render();});
+ $('p3Reset').onclick=()=>{d.puzzleState=P.clone(p.initial);message='装置を初期状態に戻したよ。';render();};
+ $('p3Check').onclick=()=>{if(!P.solved(p,d.puzzleState)){message='まだ封印は解けないみたい。ヒントと配置を見直そう！';render();return;}unlock(d);};
+ }
+ render();
+}
+function showHint(f,h){const {d,clues}=hintText(f,h);panel('古い石板','<div class="p3-banner">'+art('tablet')+'<div><strong>'+d.id+'・'+E.NAMES[d.type]+'</strong><small>手帳へ記録したよ</small></div></div>'+clueHTML(clues));}
+function journal(floors){let html='';for(const [level,f] of floors)for(const d of f.gates){let c=cluesFor(f,d);if(c.length)html+='<details class="p3-hints"><summary>'+d.id+'・'+E.NAMES[d.type]+(d.unlocked?'（解決済）':'')+'</summary>'+clueHTML(c)+'</details>';}panel('探索手帳',html||'<p>まだ石板を発見していないよ。</p>');}
+function inventory(player,type,refresh){
+ const stats=I.stats(player);let html='<div class="p3-stats">HP '+player.hp+'/'+stats.maxHp+'　攻撃 '+stats.attack+'　防御 '+stats.defense+'　罠軽減 '+stats.trapReduction+'</div>';
+ if(type==='equip')for(const [slot,name] of Object.entries(I.SLOTS)){let id=player.equipment[slot];html+='<section class="p3-slot"><strong>'+name+'</strong>'+(id?itemCard(id,1,'<button data-unequip="'+slot+'">外す</button>'):'<p>未装備'+(slot==='weapon'?'・固有技：'+I.UNARMED.skillName:'')+'</p>')+'</section>';}
+ html+='<h3>'+(type==='equip'?'装備できるアイテム':'所持アイテム')+'</h3>';
+ let count=0;for(const [id,n] of Object.entries(player.inventory)){const d=I.ITEMS[id];if(!d||!n||type==='equip'&&d.type==='potion')continue;count++;let current=player.equipment[d.type],button=d.type==='potion'?'<button data-heal="'+id+'" '+(player.hp>=stats.maxHp?'disabled':'')+'>使う</button>':current===id?'<span>装備中</span>':'<button data-equip="'+id+'">装備する</button>';
+ if(current&&current!==id&&d.type!=='potion')button+='<small>現在：'+I.ITEMS[current].name+' / '+statText(I.ITEMS[current])+'</small>';
+ html+=itemCard(id,n,button);}
+ if(!count)html+='<p>アイテムはまだないよ。宝箱を探そう！</p>';
+ panel(type==='equip'?'そうび':'もちもの',html);
+ document.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{I.equip(player,b.dataset.equip);refresh();inventory(player,type,refresh);});
+ document.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{I.unequip(player,b.dataset.unequip);refresh();inventory(player,type,refresh);});
+ document.querySelectorAll('[data-heal]').forEach(b=>b.onclick=()=>{I.heal(player,b.dataset.heal);refresh();inventory(player,type,refresh);});
+}
+function reward(d,ids){panel('宝箱を発見！','<div class="p3-reward">'+art('chest_'+d.rarity+'_open')+'<strong>宝箱が開いた！</strong></div>'+ids.map(id=>itemCard(id,1)).join('')+'<button id="p3RewardClose">冒険を続ける</button>');$('p3RewardClose').onclick=()=>$('panel').close();}
+root.NyanPhase3UI={puzzleFor,puzzlePanel,showHint,journal,inventory,reward,art,panel,cluesFor};
+})(window);
