@@ -1,0 +1,24 @@
+/* Phase 2 additions only: preserve Phase 1 title art, rendering and touch fixes. */
+.phase2-actions{flex-direction:column;align-items:center;gap:10px}
+.difficulty-picker{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;width:min(100%,470px);padding:8px;border:2px solid #f7dcae;border-radius:17px;background:#51384cdd;color:#fff3d8;box-shadow:0 3px 12px #2b1a2a88;margin:0;min-width:0}
+.difficulty-picker legend{padding:0 8px;font-size:13px;font-weight:900;text-shadow:0 1px 4px #24152a}
+.difficulty-picker label{position:relative;display:block;min-width:0;cursor:pointer}
+.difficulty-picker input{position:absolute;opacity:0;inset:0;margin:0;width:100%;height:100%;cursor:pointer}
+.difficulty-picker span{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:1px;min-height:44px;padding:5px 2px;border:1px solid #b49378;border-radius:10px;background:#6f5164;font-size:clamp(11px,2.6vw,15px);font-weight:800;white-space:nowrap}
+.difficulty-picker small{font-size:11px;color:#e7c9b2}
+.difficulty-picker input:checked+span{background:linear-gradient(#ffe7b9,#e8a8b4);color:#70443e;border-color:#fff4cf;box-shadow:0 0 0 1px #e4b36b}
+.difficulty-picker input:checked+span small{color:#84534a}
+.difficulty-picker input:focus-visible+span{outline:3px solid #fff4ba}
+.floor-action{position:absolute;z-index:4;left:50%;top:58%;transform:translate(-50%,-50%);border:2px solid #fff1c8;border-radius:30px;background:linear-gradient(#ffe6b8,#edafae);color:#754538;box-shadow:0 3px 0 #8b593e,0 4px 12px #291d2c77;padding:11px 20px;font-weight:900;font-size:clamp(14px,2.3vw,21px);white-space:nowrap}
+.floor-action[hidden]{display:none}.floor-action:active{filter:brightness(1.12)}
+.floor-fade{position:absolute;inset:0;z-index:4;opacity:0;pointer-events:none;background:#372d3e;transition:opacity 180ms ease}
+.floor-fade.active{opacity:1;pointer-events:auto}
+#panelBody .map-tools{display:flex;align-items:center;gap:8px;justify-content:center}
+#panelBody .map-tools label{padding:0;border:0}
+#panelBody .map-tools select{font:inherit;color:#674530;background:#fff4db;border:1px solid #ad855c;border-radius:8px;padding:7px}
+#panelBody .map-zoom button{width:auto;flex:1;padding:7px;min-height:36px}
+#panelBody .map-zoom span{font-size:12px;min-width:38px;text-align:center}
+#panelBody #largeMap{touch-action:none;aspect-ratio:1;max-height:45dvh;max-width:100%;width:min(100%,45dvh);margin:10px auto 0}
+#panel{max-height:90dvh;overflow-y:auto}
+@media(orientation:landscape) and (max-height:460px){.phase2-actions{gap:5px}.difficulty-picker{padding:4px;gap:4px}.difficulty-picker span{min-height:30px;font-size:12px}.difficulty-picker legend,.difficulty-picker small{font-size:10px}.floor-action{top:60%;padding:7px 16px}}
+@media(prefers-reduced-motion:reduce){.floor-fade{transition:none}}

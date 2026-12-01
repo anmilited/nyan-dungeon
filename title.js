@@ -24,6 +24,8 @@
  button.addEventListener('click',()=>{
   if(started)return;
   started=true;
+  window.nyanDifficulty=document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
+  screen.querySelectorAll('input').forEach(input=>input.disabled=true);
   button.disabled=true;
   screen.classList.add('is-leaving');
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
