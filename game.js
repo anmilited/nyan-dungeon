@@ -207,6 +207,7 @@ function tickStairs(t){
 function useFloor(){
  if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil)return;
  if(same(state,floor.exit)){
+  const guard=V.exitGuard(floor,state);if(guard&&triggerEnemy(guard))return;
   if(level===config.floors){notify('最深部に到着！ ボス戦は今後実装予定');return;}
   changeFloor(level+1,true);
  }else if(level>1&&same(state,floor.entry))changeFloor(level-1,false);else interact();
@@ -318,6 +319,7 @@ function triggerMimic(d){
 }
 function triggerEnemy(e){
  const result=V.encounter(player,e,I);if(!result)return false;
+ if(floor.enemies.includes(e))floor.encounters++;
  beginBattle({...result,type:e.type,name:V.ENEMIES[e.type].name});return true;
 }
 // Build the timeline once per encounter. A fatal ambush never uses the enemy defeat frame.
@@ -346,11 +348,12 @@ function tickBattle(t){
  updateHP();reveal();notify(b.type==='mimic'?'ミミックだった！ 報酬なし。':b.name+'を撃破した！');
 }
 
-function landingFor(n,t){const f=floorAt(n),choices=f.safe.filter(p=>n!==level||!same(p,state));const p=choices.length?choices[(Math.imul(seed^t.x^Math.imul(t.z,73),0x9e3779b1)>>>0)%choices.length]:f.entry;
+function landingFor(n,t){const f=floorAt(n),choices=V.safeLandings(f).filter(p=>n!==level||!same(p,state));const p=choices.length?choices[(Math.imul(seed^t.x^Math.imul(t.z,73),0x9e3779b1)>>>0)%choices.length]:f.entry;
  const dir=dirs.findIndex(([dx,dz])=>f.grid[p.z+dz]?.[p.x+dx]==='.'&&!f.gates.some(d=>!d.unlocked&&d.x===p.x+dx&&d.z===p.z+dz));return {x:p.x,z:p.z,dir:dir<0?0:dir};}
 function onEnter(){
  if(player.dead||battle)return;
- const t=floor.traps.find(t=>!t.triggered&&same(state,t));if(!t){const e=floor.enemies.find(e=>!e.resolved&&same(state,e));if(e)triggerEnemy(e);return;}
+ const e=V.advance(floor,seed,state);
+ const t=floor.traps.find(t=>!t.triggered&&same(state,t));if(!t){if(e)triggerEnemy(e);return;}
  const loss=I.hit(player,t);if(loss===null)return;stopHeld();rebuild();reveal();alertUntil=performance.now()+800;
  const name=E.TRAPS[t.type].name;
  effect(name+'！'+(loss?' HP −'+loss:''),trapArt(t),loss?'hurt':'magic',720);if(loss)shakeUntil=performance.now()+300;
