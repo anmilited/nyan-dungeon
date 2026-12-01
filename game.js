@@ -5,7 +5,8 @@ const $=id=>document.getElementById(id), canvas=$('scene'), gl=canvas.getContext
 const loading=$('loading');if(!gl){loading.textContent='WebGLを有効にしてください。';return;}
 const maze=window.NyanMaze, mode=Object.hasOwn(maze.MODES,window.nyanDifficulty)?window.nyanDifficulty:'easy', config=maze.MODES[mode];
 const E=window.NyanEvents,P=window.NyanPuzzles,I=window.NyanItems,U=window.NyanPhase3UI,V=window.NyanSurvival,player=I.newPlayer();
-const seed=crypto.getRandomValues(new Uint32Array(1))[0],floors=new Map(),roam=V.newRoamState();
+const seed=crypto.getRandomValues(new Uint32Array(1))[0],floors=new Map(),roam=V.newRoamState(),A=window.NyanProgress,run=A.createRun(seed,mode,Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join(''));
+if(!window.nyanProgressDebugMode&&!A.unlocked(window.nyanProgressStore.data,mode)){loading.textContent='この難易度はまだ解放されていません。';return;}
 let level=1;
 function floorAt(n){if(!floors.has(n))floors.set(n,V.populate(E.populate(maze.generate(seed,n,mode),seed,mode,maze),seed,mode));return floors.get(n);}
 let floor=floorAt(level),GRID=floor.grid,spawn={...floor.entry};
@@ -112,7 +113,7 @@ const key=(x,z)=>x+','+z, same=(a,b)=>a.x===b.x&&a.z===b.z;
 let switching=false, mapLevel=1, mapZoom=1,mapX=0,mapY=0;
 function updateFloorUI(){
  document.querySelector('.floor').textContent='B'+level+'F';
- document.querySelector('.version').textContent='PHASE 3.5 · B'+level+'F / '+config.floors;
+ document.querySelector('.version').textContent='PHASE 3.6 · B'+level+'F / '+config.floors;
  document.querySelector('.place small').textContent=config.label;
  const action=$('floorAction');
  const down=same(state,floor.exit),up=level>1&&same(state,floor.entry);
@@ -121,6 +122,7 @@ function updateFloorUI(){
  updateHP();
 }
 function reveal(){
+ A.visit(run,level,state.x,state.z);
  found.add(key(state.x,state.z));const [dx,dz]=dirs[state.dir];
  for(let i=1;i<=2;i++){let x=state.x+dx*i,z=state.z+dz*i;if(!open(x,z))break;const d=lockedAt(x,z);if(d){d.discovered=true;break;}found.add(key(x,z));}
  for(const d of floor.gates)if(same(state,d.approach)||found.has(key(d.x,d.z)))d.discovered=true;
@@ -205,7 +207,7 @@ function tickStairs(t){
  return {y:0,pitch:0,walk:0};
 }
 function useFloor(){
- if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil)return;
+ if(player.dead||battle||switching||motion||$('panel').open||$('p36Collection').open||performance.now()<fxUntil)return;
  if(same(state,floor.exit)){
   const guard=V.exitGuard(floor,state,roam);if(guard&&triggerEnemy(guard))return;
   if(level===config.floors){notify('最深部に到着！ ボス戦は今後実装予定');return;}
@@ -230,7 +232,7 @@ function setupLargeMap(){
  for(const e of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(e,ev=>pointers.delete(ev.pointerId));update();
 }
 function notify(s){$('status').textContent=s;$('status').classList.add('show');clearTimeout(statusTimeout);statusTimeout=setTimeout(()=>$('status').classList.remove('show'),1350);}
-function move(action){if(player.dead||battle||performance.now()<fxUntil||switching||motion||$('panel').open)return false;let t=performance.now(),to={...pose},next={...state};if(action==='left'||action==='right'){let sign=action==='left'?-1:1;next.dir=(state.dir+sign+4)%4;to.yaw+=sign*Math.PI/2;}else{let [dx,dz]=dirs[state.dir];let sign=action==='back'?-1:1;next.x+=dx*sign;next.z+=dz*sign;if(!open(next.x,next.z)){notify('石壁があるよ');alertUntil=t+420;return false;}const gate=lockedAt(next.x,next.z);if(gate){gate.discovered=true;stopHeld();reveal();notify('封印扉だ。調べてみよう！');return false;}to.x=next.x*S;to.z=next.z*S;}motion={from:{...pose},to,next,start:t,duration:action==='left'||action==='right'?230:340,walk:action==='forward'||action==='back'};return true;}
+function move(action){if(player.dead||battle||performance.now()<fxUntil||switching||motion||$('panel').open||$('p36Collection').open)return false;let t=performance.now(),to={...pose},next={...state};if(action==='left'||action==='right'){let sign=action==='left'?-1:1;next.dir=(state.dir+sign+4)%4;to.yaw+=sign*Math.PI/2;}else{let [dx,dz]=dirs[state.dir];let sign=action==='back'?-1:1;next.x+=dx*sign;next.z+=dz*sign;if(!open(next.x,next.z)){notify('石壁があるよ');alertUntil=t+420;return false;}const gate=lockedAt(next.x,next.z);if(gate){gate.discovered=true;stopHeld();reveal();notify('封印扉だ。調べてみよう！');return false;}to.x=next.x*S;to.z=next.z*S;}motion={from:{...pose},to,next,start:t,duration:action==='left'||action==='right'?230:340,walk:action==='forward'||action==='back'};return true;}
 function reset(){if(player.dead||battle||switching||performance.now()<fxUntil)return;stopHeld();state={...spawn};pose={x:spawn.x*S,z:spawn.z*S,yaw:spawn.dir*Math.PI/2};motion=null;reveal();notify('この階の入口に戻ったよ');}
 // Prevent native iOS Safari image callouts, text selection and dragging inside the game.
 const gameRoot=$('game');
@@ -241,7 +243,7 @@ function stopHeld(){held=null;clearTimeout(holdTimeout);document.querySelectorAl
 function beginHeld(action){if(player.dead||battle||switching||performance.now()<fxUntil||held===action)return;stopHeld();held=action;move(action);document.querySelector(`[data-move="${action}"]`)?.classList.add('active');const again=()=>{if(held!==action)return;move(action);holdTimeout=setTimeout(again,80);};holdTimeout=setTimeout(again,380);}
 const keys={ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};addEventListener('keydown',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(e.key.toLowerCase()==='e'&&!$('panel').open){e.preventDefault();if(!e.repeat)useFloor();return;}if(!action||$('panel').open||switching)return;e.preventDefault();if(!e.repeat)beginHeld(action);});addEventListener('keyup',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(held===action)stopHeld();});addEventListener('blur',stopHeld);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHeld();});
 document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);beginHeld(b.dataset.move);});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,stopHeld);b.addEventListener('click',e=>{if(e.detail===0)move(b.dataset.move);});});
-function showPanel(type){if(player.dead||battle||motion||switching||performance.now()<fxUntil)return;stopHeld();if(type==='bag'||type==='equip'){U.inventory(player,type,updateHP);return;}if(type==='journal'){U.journal(floors);return;}let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図',returnTitle:'タイトルへ戻る'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：入口・最深部　封：未解決　開：解決済<br>宝：宝箱　碑／読：石板　赤：罠　済：解除・開封済<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><button id="p3Journal" type="button">探索手帳</button><button id="returnTitle" type="button">タイトルへ戻る</button><p>探索 Phase 3.5<br>HP50％未満の奇襲は致命的。<br>ボス戦は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};$('p3Journal').onclick=()=>showPanel('journal');$('returnTitle').onclick=()=>showPanel('returnTitle');}else if(type==='returnTitle'){body.innerHTML='<p>タイトルへ戻りますか？</p><p class="return-title-warning">現在の冒険と探索記録はリセットされます。</p><div class="return-title-actions"><button id="cancelReturnTitle" type="button">キャンセル</button><button id="confirmReturnTitle" type="button">タイトルへ戻ります</button></div>';$('cancelReturnTitle').onclick=()=>showPanel('menu');$('confirmReturnTitle').onclick=()=>{const confirm=$('confirmReturnTitle');if(confirm.disabled)return;confirm.disabled=true;$('cancelReturnTitle').disabled=true;stopHeld();window.location.reload();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';if(!dialog.open)dialog.showModal();if(type==='returnTitle')$('cancelReturnTitle').focus({preventScroll:true});}
+function showPanel(type){if(player.dead||battle||motion||switching||performance.now()<fxUntil)return;stopHeld();if(type==='bag'||type==='equip'){U.inventory(player,type,updateHP);return;}if(type==='journal'){U.journal(floors);return;}let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図',returnTitle:'タイトルへ戻る'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：入口・最深部　封：未解決　開：解決済<br>宝：宝箱　碑／読：石板　赤：罠　済：解除・開封済<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><button id="p3Journal" type="button">探索手帳</button><button id="p36GameCollection" type="button">肉球メダル</button><button id="returnTitle" type="button">タイトルへ戻る</button><p>探索 Phase 3.6<br>HP50％未満の奇襲は致命的。<br>ボス戦は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};$('p3Journal').onclick=()=>showPanel('journal');$('p36GameCollection').onclick=()=>{dialog.close();window.NyanProgressUI.open();};$('returnTitle').onclick=()=>showPanel('returnTitle');}else if(type==='returnTitle'){body.innerHTML='<p>タイトルへ戻りますか？</p><p class="return-title-warning">現在の冒険と探索記録はリセットされます。</p><div class="return-title-actions"><button id="cancelReturnTitle" type="button">キャンセル</button><button id="confirmReturnTitle" type="button">タイトルへ戻ります</button></div>';$('cancelReturnTitle').onclick=()=>showPanel('menu');$('confirmReturnTitle').onclick=()=>{const confirm=$('confirmReturnTitle');if(confirm.disabled)return;confirm.disabled=true;$('cancelReturnTitle').disabled=true;stopHeld();window.location.reload();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';if(!dialog.open)dialog.showModal();if(type==='returnTitle')$('cancelReturnTitle').focus({preventScroll:true});}
 $('closePanel').onclick=()=>$('panel').close();$('mapButton').onclick=()=>showPanel('map');document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
 // Phase 3 event interaction. State is owned by the generated floor, never regenerated on UI reopen.
 let fxUntil=0,shakeUntil=0,fxTimer=0,battle=null;
@@ -263,7 +265,7 @@ function interact(){
  const ev=nearEvent();if(!ev)return;stopHeld();
  if(ev.kind==='gate'){
   const d=ev.data;d.discovered=true;U.puzzlePanel(floor,d,()=>{
-   if(d.unlocked)return;d.unlocked=true;$('panel').close();rebuild();reveal();
+   if(d.unlocked)return;d.unlocked=true;if(!player.history.unlocked.includes(d.id))player.history.unlocked.push(d.id);$('panel').close();rebuild();reveal();
    effect('封印が解けた！',doorArt(d),'good',900);notify('宝物部屋が開いたよ！');
   });return;
  }
@@ -276,7 +278,7 @@ function interact(){
 function death(reason='罠によって体力を失った。'){
  if(!$('p3Dead').hidden)return;
  stopHeld();if($('panel').open)$('panel').close();
- deathReason=reason;V.wipe(player);for(const f of floors.values())f.found.clear();floors.clear();
+ deathReason=reason;run.abandoned=true;run.visited={};player.history={consumables:0,equipped:[],mimics:[],unlocked:[]};V.wipe(player);for(const f of floors.values())f.found.clear();floors.clear();
  // Terminal run: no further interaction, no persistence changes. Preserve backdrop until restart.
  $('p35Battle').hidden=true;$('p3Fx').className='';$('p3Fx').innerHTML='';
  $('p35DeathReason').textContent=reason;$('p3Dead').hidden=false;$('floorAction').hidden=true;
@@ -370,9 +372,11 @@ function frame(t){resize();tickBattle(t);const stair=tickStairs(t);let walk=stai
  for(let b of batches.values())drawBuffer(b.buffer,b.count,b.name,b.sprite);
  let r=[Math.cos(pose.yaw),0,Math.sin(pose.yaw)],n=[Math.sin(pose.yaw),0,-Math.cos(pose.yaw)];for(let o of objects){if((o.x-pose.x)**2+(o.z-pose.z)**2>400)continue;let a=[o.x-r[0]*o.w/2,o.y,o.z-r[2]*o.w/2],b=[o.x+r[0]*o.w/2,o.y,o.z+r[2]*o.w/2],p=[a,b,[b[0],o.y+o.h,b[2]],[a[0],o.y+o.h,a[2]]],u=[[0,1],[1,1],[1,0],[0,0]],data=[];for(let i of [0,1,2,0,2,3])data.push(...p[i],...u[i],...n);gl.bindBuffer(gl.ARRAY_BUFFER,dynamic);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);drawBuffer(dynamic,6,o.name,true);}
  requestAnimationFrame(frame);}
+// Phase 4 hook: no award call in Phase 3.6.
+function victorySnapshot(bossWon=false){for(let n=1;n<=config.floors;n++)floorAt(n);return A.snapshot(run,player,floors,config.floors,I.stats(player).maxHp,bossWon);}
 // Small read-only debug surface for automated smoke tests.
 window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle,deathReason,roamSteps:roam.steps,floorSteps:floor.roamTurn,encounterCooldown:Math.max(0,roam.safeUntil-roam.steps),floorEncounters:floor.encounters,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
 // Debug only: no buttons, no network or persistent effects; opt in via query string.
-if(new URLSearchParams(window.location.search).get('debug')==='phase35')window.nyanSurvivalDebug={setHPPercent(v){if(player.dead||battle||switching||motion||$('panel').open)return false;const percent=Number(v),max=I.stats(player).maxHp;player.hp=Math.max(1,Math.min(max,percent>=50?Math.ceil(max*percent/100):Math.floor(max*percent/100)));if(!Number.isFinite(player.hp))player.hp=I.stats(player).maxHp;updateHP();return player.hp;},forceNextMimic(){if(player.dead||battle)return false;debugMimic=true;return true;},forceEnemy(type='slime'){if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil||!V.TYPES.includes(type))return false;return triggerEnemy({id:'debug',type});}};
+if(window.nyanProgressDebugMode)window.nyanSurvivalDebug={runSnapshot:()=>victorySnapshot(false),setHPPercent(v){if(player.dead||battle||switching||motion||$('panel').open)return false;const percent=Number(v),max=I.stats(player).maxHp;player.hp=Math.max(1,Math.min(max,percent>=50?Math.ceil(max*percent/100):Math.floor(max*percent/100)));if(!Number.isFinite(player.hp))player.hp=I.stats(player).maxHp;updateHP();return player.hp;},forceNextMimic(){if(player.dead||battle)return false;debugMimic=true;return true;},forceEnemy(type='slime'){if(player.dead||battle||switching||motion||$('panel').open||performance.now()<fxUntil||!V.TYPES.includes(type))return false;return triggerEnemy({id:'debug',type});}};
 reveal();loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
 })().catch(err=>{console.error(err);document.getElementById('loading').textContent='探索画面を読み込めませんでした: '+err.message;});

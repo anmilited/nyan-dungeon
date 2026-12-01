@@ -7,7 +7,7 @@ const names={attack:'攻撃',defense:'防御',maxHp:'最大HP',trapReduction:'�
 const statText=d=>Object.entries(d.stats).map(([k,v])=>names[k]+(k==='heal'?' ':' +')+(v==='full'?'全回復':v)).join(' / ');
 function itemCard(id,count,buttons=''){const d=I.ITEMS[id];return '<article class="p3-item rarity-'+d.rarity+'">'+art(id)+'<div><small>'+rarity[d.rarity]+'</small><strong>'+d.name+(count>1?' ×'+count:'')+'</strong><span>'+statText(d)+'</span>'+(d.skillName?'<span>固有技：'+d.skillName+'（戦闘実装予定）</span>':'')+buttons+'</div></article>';}
 function panel(title,html){$('panelTitle').textContent=title;$('panelBody').innerHTML=html;const d=$('panel');if(!d.open)d.showModal();}
-function puzzleFor(d){if(!d.puzzle)d.puzzle=P.make(d.type,d.seed,d.tier);if(d.puzzleState===null)d.puzzleState=P.clone(d.puzzle.initial);return d.puzzle;}
+function puzzleFor(d){if(!d.puzzle)d.puzzle=P.make(d.type,d.puzzleSeed??d.seed,d.tier);if(d.puzzleState===null)d.puzzleState=P.clone(d.puzzle.initial);return d.puzzle;}
 function cluesFor(f,d){const p=puzzleFor(d),h=f.hints.filter(x=>x.doorId===d.id);return h.flatMap((x,i)=>x.discovered?p.clues.filter((_,j)=>j%h.length===i):[]);}
 function hintText(f,h){const d=f.gates.find(x=>x.id===h.doorId),p=puzzleFor(d),all=f.hints.filter(x=>x.doorId===d.id),i=all.indexOf(h);return {d,clues:p.clues.filter((_,j)=>j%all.length===i)};}
 function clueHTML(c){return c.length?'<ul class="p3-clues">'+c.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="p3-muted">まだ石板を読んでいないよ。同じ階層を探そう。</p>';}

@@ -23,8 +23,9 @@
  }
  button.addEventListener('click',()=>{
   if(started)return;
-  started=true;
-  window.nyanDifficulty=document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
+  const mode=document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
+  if(!window.nyanProgressDebugMode&&!window.NyanProgress.unlocked(window.nyanProgressStore.data,mode))return;
+  started=true;window.nyanDifficulty=mode;
   screen.querySelectorAll('input').forEach(input=>input.disabled=true);
   button.disabled=true;
   screen.classList.add('is-leaving');
@@ -32,5 +33,5 @@
   window.setTimeout(enterGame,reduced?0:300);
  });
  // One-shot restart after exploration death. Keep settings and all unrelated storage intact.
- try{const next=sessionStorage.getItem('nyan-dungeon-restart');sessionStorage.removeItem('nyan-dungeon-restart');if(['easy','normal','hard','demon'].includes(next)){const radio=screen.querySelector('input[value="'+next+'"]');if(radio){radio.checked=true;button.click();}}}catch{}
+ try{const next=sessionStorage.getItem('nyan-dungeon-restart');sessionStorage.removeItem('nyan-dungeon-restart');if(['easy','normal','hard','demon'].includes(next)){const radio=screen.querySelector('input[value="'+next+'"]');if(radio&&!radio.disabled){radio.checked=true;button.click();}}}catch{}
 })();
