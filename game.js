@@ -1,15 +1,21 @@
 'use strict';
-// Phase 2: seeded connected floors, exploration and stairs. No Firebase traffic.
+// Phase 3: optional sealed treasure alcoves, puzzles, traps, inventory and equipment. No Firebase traffic.
 (async()=>{
 const $=id=>document.getElementById(id), canvas=$('scene'), gl=canvas.getContext('webgl',{alpha:false,antialias:true,powerPreference:'high-performance'});
 const loading=$('loading');if(!gl){loading.textContent='WebGLを有効にしてください。';return;}
 const maze=window.NyanMaze, mode=Object.hasOwn(maze.MODES,window.nyanDifficulty)?window.nyanDifficulty:'easy', config=maze.MODES[mode];
+const E=window.NyanEvents,P=window.NyanPuzzles,I=window.NyanItems,U=window.NyanPhase3UI,player=I.newPlayer();
 const seed=crypto.getRandomValues(new Uint32Array(1))[0],floors=new Map();
 let level=1;
-function floorAt(n){if(!floors.has(n))floors.set(n,{...maze.generate(seed,n,mode),found:new Set()});return floors.get(n);}
+function floorAt(n){if(!floors.has(n))floors.set(n,E.populate(maze.generate(seed,n,mode),seed,mode,maze));return floors.get(n);}
 let floor=floorAt(level),GRID=floor.grid,spawn={...floor.entry};
 const S=2.85,H=2.95,dirs=maze.DIRS;
 const open=(x,z)=>GRID[z]?.[x]==='.';
+const lockedAt=(x,z)=>floor.gates.find(d=>!d.unlocked&&d.x===x&&d.z===z);
+const p3Texture=name=>textures['p3_'+name]?'p3_'+name:null;
+const doorArt=d=>['door_locked','door_gate','door_magic','door_magic'][d.tier];
+const trapArt=t=>t.type==='back'?'trap_teleport':'trap_'+t.type;
+const chestArt=d=>'chest_'+d.rarity+'_'+(d.opened?'open':'closed');
 const vsrc=`attribute vec3 pos;attribute vec2 uv;attribute vec3 norm;uniform mediump vec3 eye;uniform float yaw,pitch,aspect,tanfov;varying mediump vec2 vuv;varying mediump vec3 wp,wn;varying mediump float depth;void main(){vec3 q=pos-eye;float c=cos(yaw),s=sin(yaw);float f=q.x*s-q.z*c;float x=q.x*c+q.z*s;float y=q.y*cos(pitch)+f*sin(pitch);float d=f*cos(pitch)-q.y*sin(pitch);gl_Position=vec4(x/(tanfov*aspect),y/tanfov,1.00223*d-.10011,d);vuv=uv;wp=pos;wn=norm;depth=d;}`;
 const fsrc=`precision mediump float;uniform sampler2D tex;uniform float sprite;uniform mediump vec3 eye;uniform vec4 lights[16];uniform vec3 colors[16];varying mediump vec2 vuv;varying mediump vec3 wp,wn;varying mediump float depth;void main(){vec4 t=texture2D(tex,vuv);if(t.a<.40)discard;vec3 base=vec3(.55,.55,.66);float shade=.90+.10*abs(wn.y);if(wn.y<-.5)shade=.73;vec3 light=base*shade;for(int i=0;i<16;i++){vec3 dv=lights[i].xyz-wp;float d2=dot(dv,dv);float att=.51*lights[i].w/(1.+d2*.85);float facing=.45+.55*max(0.,dot(normalize(dv+vec3(.001)),wn));light+=colors[i]*att*mix(facing,1.,sprite); }float local=1./(1.+dot(eye-wp,eye-wp)*.14);light+=vec3(.12,.10,.07)*local;light=min(light,vec3(1.13,1.05,1.04));vec3 rgb=t.rgb*mix(light,vec3(.78)+light*.25,sprite);float fog=clamp((depth-7.)/24.,0.,.76);rgb=mix(rgb,vec3(.20,.20,.30),fog);gl_FragColor=vec4(rgb,1.);}`;
 function shader(type,src){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s;}
@@ -59,7 +65,7 @@ function buildGeometry(){
  // Arches have real mesh-backed side walls and an image-textured curved aperture.
  if(corridorZ && z%2===0){plane('arch_large',X,0,Z-S*.39,S*1.02,H,0,true);}
  if(corridorX && x%3===0){plane('arch_large',X-S*.39,0,Z,S*1.02,H,Math.PI/2,true);}
- if(ns.filter(Boolean).length===1&&(x!==floor.entry.x||z!==floor.entry.z)&&(x!==floor.exit.x||z!==floor.exit.z)){let d=ns.findIndex(Boolean);let [dx,dz]=dirs[(d+2)%4];floor.doors.set(x+','+z,{x,z,dir:(d+2)%4,kind:'room'});plane('door_wood',X+dx*(S/2-.025),0,Z+dz*(S/2-.025),2.14,2.45,Math.atan2(dx,-dz),true);}
+ if(ns.filter(Boolean).length===1&&!floor.gates.some(d=>d.x===x&&d.z===z)&&(x!==floor.entry.x||z!==floor.entry.z)&&(x!==floor.exit.x||z!==floor.exit.z)){let d=ns.findIndex(Boolean);let [dx,dz]=dirs[(d+2)%4];floor.doors.set(x+','+z,{x,z,dir:(d+2)%4,kind:'room'});plane('door_wood',X+dx*(S/2-.025),0,Z+dz*(S/2-.025),2.14,2.45,Math.atan2(dx,-dz),true);}
 }
 // Use the existing stone textures to model a small stair landing against a sealed wall.
 // The traversable center stays flat; floor changes are explicit player actions.
@@ -70,7 +76,7 @@ function buildGeometry(){
   const boss=isExit&&level===config.floors;
   if(boss||(!isExit&&level===1)){
    floor.doors.set(p.x+','+p.z,{x:p.x,z:p.z,dir:d,kind:boss?'boss':'entrance'});
-   plane('door_wood',X+dx*(S/2-.035),0,Z+dz*(S/2-.035),2.14,2.45,Math.atan2(dx,-dz),true);
+   plane(boss?(p3Texture('door_boss')||'door_wood'):'door_wood',X+dx*(S/2-.035),0,Z+dz*(S/2-.035),2.14,2.45,Math.atan2(dx,-dz),true);
   }else{
    for(let i=0;i<3;i++){const a=.50+i*.29,b=a+.29,y=.12*(i+1);
     quad('floor_plain',point(-.85,a,y),point(.85,a,y),point(.85,b,y),point(-.85,b,y),[0,1,0]);
@@ -81,10 +87,22 @@ function buildGeometry(){
   }
   light(X+dx*.85,1.65,Z+dz*.85,1.45,isExit?blue:warm);
  }
+ // Real wall-aligned sealed doors. Opened alcoves contain a separately rendered chest.
+ for(const d of floor.gates){const [dx,dz]=dirs[d.dir],X=d.x*S-dx*S*.5,Z=d.z*S-dz*S*.5;
+  if(!d.unlocked)plane(p3Texture(doorArt(d))||'door_wood',X,0,Z,S*.97,H,Math.atan2(dx,-dz),true);
+  else {plane('arch_large',X,0,Z,S*1.02,H,Math.atan2(dx,-dz),true);const a=p3Texture(chestArt(d));if(a)billboard(a,d.x*S+dx*.55,.02,d.z*S+dz*.55,1.10,.94);light(d.x*S,.7,d.z*S,.8,d.opened?warm:blue);}
+ }
+ for(const hint of floor.hints){const a=p3Texture('tablet');if(a)billboard(a,hint.x*S+.65,.02,hint.z*S+.45,.64,.64);}
+ for(const trap of floor.traps){if(trap.triggered)continue;const a=p3Texture(trapArt(trap));if(!a)continue;const X=trap.x*S,Z=trap.z*S;
+  if(trap.type==='pit'||trap.type==='spikes'||trap.type==='teleport'||trap.type==='back')quad(a,[X-.65,.025,Z+.65],[X+.65,.025,Z+.65],[X+.65,.025,Z-.65],[X-.65,.025,Z-.65],[0,1,0],false,true);
+  else {const dir=dirs.findIndex(([dx,dz])=>!open(trap.x+dx,trap.z+dz));if(dir>=0){const [dx,dz]=dirs[dir];plane(a,X+dx*(S/2-.05),.4,Z+dz*(S/2-.05),.9,1.05,Math.atan2(dx,-dz),true);}}
+ }
 }
-buildGeometry();
-const names=new Set(['floor_moss','floor_cracked','floor_plain','wall_plain','wall_moss','wall_cracked','lantern','ivy','crystal_blue','mushroom_red','mushroom_blue','arch_large','door_wood']);const textures={};let doorMapImage=null;
-await Promise.all([...names].map(name=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if((img.width&(img.width-1))===0&&(img.height&(img.height-1))===0){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const ext=gl.getExtension("EXT_texture_filter_anisotropic");if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textures[name]=t;if(name==='door_wood')doorMapImage=img;resolve();};img.onerror=()=>reject(Error('素材の読込失敗: '+name));img.src='assets/runtime/'+name+'.png';}))); 
+const names=new Set(['floor_moss','floor_cracked','floor_plain','wall_plain','wall_moss','wall_cracked','lantern','ivy','crystal_blue','mushroom_red','mushroom_blue','arch_large','door_wood']);const textures={},artImages={},missingArt=[];let doorMapImage=null;
+const optional=['door_locked','door_gate','door_magic','door_boss','chest_normal_closed','chest_normal_open','chest_rare_closed','chest_rare_open','chest_legend_closed','chest_legend_open','tablet','trap_arrow','trap_spikes','trap_boulder','trap_pit','trap_teleport'];
+for(const name of optional)names.add('p3_'+name);
+await Promise.all([...names].map(name=>new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>{let t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,img);if((img.width&(img.width-1))===0&&(img.height&(img.height-1))===0){gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);const ext=gl.getExtension("EXT_texture_filter_anisotropic");if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));}else gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);textures[name]=t;artImages[name]=img;if(name==='door_wood')doorMapImage=img;resolve();};img.onerror=()=>{if(name.startsWith('p3_')){missingArt.push(name);resolve();}else reject(Error('素材の読込失敗: '+name));};img.src=name.startsWith('p3_')?'assets/phase3/'+name.slice(3)+'.png':'assets/runtime/'+name+'.png';})));
+buildGeometry(); 
 function uploadGeometry(){for(let b of batches.values()){b.buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b.buffer);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(b.data),gl.STATIC_DRAW);b.count=b.data.length/8;delete b.data;}}uploadGeometry();
 const dynamic=gl.createBuffer();gl.enable(gl.DEPTH_TEST);gl.clearColor(.20,.20,.30,1);gl.uniform1i(loc.tex,0);
 function drawBuffer(buffer,count,name,sprite){gl.bindBuffer(gl.ARRAY_BUFFER,buffer);for(let [k,size,offset] of [['pos',3,0],['uv',2,12],['norm',3,20]]){gl.enableVertexAttribArray(loc[k]);gl.vertexAttribPointer(loc[k],size,gl.FLOAT,false,32,offset);}gl.bindTexture(gl.TEXTURE_2D,textures[name]);gl.uniform1f(loc.sprite,sprite?1:0);gl.drawArrays(gl.TRIANGLES,0,count);}
@@ -94,16 +112,19 @@ const key=(x,z)=>x+','+z, same=(a,b)=>a.x===b.x&&a.z===b.z;
 let switching=false, mapLevel=1, mapZoom=1,mapX=0,mapY=0;
 function updateFloorUI(){
  document.querySelector('.floor').textContent='B'+level+'F';
- document.querySelector('.version').textContent='PHASE 2 · B'+level+'F / '+config.floors;
+ document.querySelector('.version').textContent='PHASE 3 · B'+level+'F / '+config.floors;
  document.querySelector('.place small').textContent=config.label;
  const action=$('floorAction');
  const down=same(state,floor.exit),up=level>1&&same(state,floor.entry);
- action.hidden=!(down||up);
- action.textContent=down?(level===config.floors?'最深部の扉を調べる':'階段を下りる'):'階段を上る';
+ const ev=nearEvent();action.hidden=player.dead||!(down||up||ev);
+ action.textContent=down?(level===config.floors?'最深部の扉を調べる':'階段を下りる'):up?'階段を上る':ev?.kind==='gate'?'封印扉を調べる':ev?.kind==='chest'?(ev.data.opened?'開封済みの宝箱':'宝箱を開ける'):'石板を読む';
+ updateHP();
 }
 function reveal(){
  found.add(key(state.x,state.z));const [dx,dz]=dirs[state.dir];
- for(let i=1;i<=2;i++){let x=state.x+dx*i,z=state.z+dz*i;if(!open(x,z))break;found.add(key(x,z));}
+ for(let i=1;i<=2;i++){let x=state.x+dx*i,z=state.z+dz*i;if(!open(x,z))break;const d=lockedAt(x,z);if(d){d.discovered=true;break;}found.add(key(x,z));}
+ for(const d of floor.gates)if(same(state,d.approach)||found.has(key(d.x,d.z)))d.discovered=true;
+ for(const t of floor.traps)if(['pit','spikes','teleport','back'].includes(t.type)&&found.has(key(t.x,t.z)))t.discovered=true;
  updateFloorUI();drawMap($('map'));if($('largeMap'))drawMap($('largeMap'));
 }
 function drawMap(c){
@@ -132,6 +153,11 @@ function drawMap(c){
   ctx.fillStyle='#725296';ctx.fillRect(ox+p.x*unit+1,oy+p.z*unit+1,Math.max(1,unit-2),Math.max(1,unit-2));
   ctx.fillStyle='#fff5d9';ctx.font='bold '+Math.max(7,Math.floor(unit*.78))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,ox+(p.x+.5)*unit,oy+(p.z+.5)*unit);
  }
+ // Map glyphs preserve event status, and use the same approved art when installed.
+ function mark(p,image,label,color){const cx=ox+(p.x+.5)*unit,cy=oy+(p.z+.5)*unit;ctx.save();ctx.fillStyle=color;ctx.fillRect(cx-unit*.46,cy-unit*.46,unit*.92,unit*.92);const im=artImages['p3_'+image];if(im)ctx.drawImage(im,cx-unit*.41,cy-unit*.41,unit*.82,unit*.82);else{ctx.font='bold '+Math.max(6,Math.floor(unit*.74))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx,cy);}ctx.restore();}
+ for(const d of f.gates){if(!d.discovered)continue;if(d.unlocked&&f.found.has(key(d.x,d.z)))mark(d,chestArt(d),d.opened?'済':'宝',d.opened?'#738b68':'#b78a39');else mark(d,doorArt(d),d.unlocked?'開':'封',d.unlocked?'#738b68':'#9a526c');}
+ for(const h of f.hints)if(f.found.has(key(h.x,h.z)))mark(h,'tablet',h.discovered?'読':'碑',h.discovered?'#688a78':'#a28a50');
+ for(const t of f.traps)if(t.discovered)mark(t,trapArt(t),t.triggered?'済':'罠',t.triggered?'#68736b':'#b4494e');
  if(n!==level)return;
  ctx.save();const hereDoor=f.doors.get(key(state.x,state.z)),away=hereDoor?dirs[hereDoor.dir]:[0,0];ctx.translate(ox+(state.x+.5-away[0]*.30)*unit,oy+(state.z+.5-away[1]*.30)*unit);if(hereDoor)ctx.scale(.62,.62);ctx.rotate(state.dir*Math.PI/2);ctx.beginPath();ctx.moveTo(0,-unit*.54);ctx.lineTo(unit*.43,unit*.37);ctx.lineTo(0,unit*.15);ctx.lineTo(-unit*.43,unit*.37);ctx.closePath();ctx.fillStyle='#ffd058';ctx.fill();ctx.strokeStyle='#a76a2b';ctx.lineWidth=1.2;ctx.stroke();ctx.restore();
 }
@@ -145,11 +171,11 @@ function stairSample(elapsed){
  const p=Math.min(1,within/STAIR_RAMP),ease=p*p*(3-2*p);
  return {opacity:STAIR_DARKNESS[beat]+(STAIR_DARKNESS[beat+1]-STAIR_DARKNESS[beat])*ease,step:beat+ease,bump:Math.sin(p*Math.PI)};
 }
-function changeFloor(n,fromAbove){
- if(switching||motion||n<1||n>config.floors)return false;
+function changeFloor(n,fromAbove,landing=null){
+ if(player.dead||switching||motion||n<1||n>config.floors)return false;
  switching=true;stopHeld();$('floorAction').disabled=true;
  const curtain=$('floorFade');curtain.style.opacity='0';curtain.classList.add('active');
- stairTravel={n,fromAbove,last:performance.now(),elapsed:0,blackElapsed:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,phase:'steps'};
+ stairTravel={n,fromAbove,landing,last:performance.now(),elapsed:0,blackElapsed:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,phase:'steps'};
  return true;
 }
 function tickStairs(t){
@@ -168,7 +194,7 @@ function tickStairs(t){
   s.blackElapsed+=dt;if(s.blackElapsed<STAIR_BLACK_HOLD)return {y:0,pitch:0,walk:0};
   try{
    const next=floorAt(s.n);level=s.n;floor=next;GRID=next.grid;spawn={...next.entry};found=next.found;
-   state={...(s.fromAbove?next.entry:next.exit)};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
+   state={...(s.landing|| (s.fromAbove?next.entry:next.exit))};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
    buildGeometry();uploadGeometry();mapLevel=level;mapZoom=1;mapX=mapY=0;reveal();
   }catch(err){console.error(err);$('loading').hidden=false;$('loading').textContent='階層の読み込みに失敗しました: '+err.message;s.failed=true;}
   // Let the renderer draw the destination for one full frame behind the curtain.
@@ -179,11 +205,11 @@ function tickStairs(t){
  return {y:0,pitch:0,walk:0};
 }
 function useFloor(){
- if(switching||motion||$('panel').open)return;
+ if(player.dead||switching||motion||$('panel').open||performance.now()<fxUntil)return;
  if(same(state,floor.exit)){
   if(level===config.floors){notify('最深部に到着！ ボス戦は今後実装予定');return;}
   changeFloor(level+1,true);
- }else if(level>1&&same(state,floor.entry))changeFloor(level-1,false);
+ }else if(level>1&&same(state,floor.entry))changeFloor(level-1,false);else interact();
 }
 $('floorAction').addEventListener('click',useFloor);
 function setupLargeMap(){
@@ -203,21 +229,60 @@ function setupLargeMap(){
  for(const e of ['pointerup','pointercancel','lostpointercapture'])c.addEventListener(e,ev=>pointers.delete(ev.pointerId));update();
 }
 function notify(s){$('status').textContent=s;$('status').classList.add('show');clearTimeout(statusTimeout);statusTimeout=setTimeout(()=>$('status').classList.remove('show'),1350);}
-function move(action){if(switching||motion||$('panel').open)return false;let t=performance.now(),to={...pose},next={...state};if(action==='left'||action==='right'){let sign=action==='left'?-1:1;next.dir=(state.dir+sign+4)%4;to.yaw+=sign*Math.PI/2;}else{let [dx,dz]=dirs[state.dir];let sign=action==='back'?-1:1;next.x+=dx*sign;next.z+=dz*sign;if(!open(next.x,next.z)){notify('石壁があるよ');alertUntil=t+420;return false;}to.x=next.x*S;to.z=next.z*S;}motion={from:{...pose},to,next,start:t,duration:action==='left'||action==='right'?230:340,walk:action==='forward'||action==='back'};return true;}
-function reset(){if(switching)return;stopHeld();state={...spawn};pose={x:spawn.x*S,z:spawn.z*S,yaw:spawn.dir*Math.PI/2};motion=null;reveal();notify('この階の入口に戻ったよ');}
+function move(action){if(player.dead||performance.now()<fxUntil||switching||motion||$('panel').open)return false;let t=performance.now(),to={...pose},next={...state};if(action==='left'||action==='right'){let sign=action==='left'?-1:1;next.dir=(state.dir+sign+4)%4;to.yaw+=sign*Math.PI/2;}else{let [dx,dz]=dirs[state.dir];let sign=action==='back'?-1:1;next.x+=dx*sign;next.z+=dz*sign;if(!open(next.x,next.z)){notify('石壁があるよ');alertUntil=t+420;return false;}const gate=lockedAt(next.x,next.z);if(gate){gate.discovered=true;stopHeld();reveal();notify('封印扉だ。調べてみよう！');return false;}to.x=next.x*S;to.z=next.z*S;}motion={from:{...pose},to,next,start:t,duration:action==='left'||action==='right'?230:340,walk:action==='forward'||action==='back'};return true;}
+function reset(){if(player.dead||switching||performance.now()<fxUntil)return;stopHeld();state={...spawn};pose={x:spawn.x*S,z:spawn.z*S,yaw:spawn.dir*Math.PI/2};motion=null;reveal();notify('この階の入口に戻ったよ');}
 // Prevent native iOS Safari image callouts, text selection and dragging inside the game.
 const gameRoot=$('game');
 for(const event of ['contextmenu','selectstart','dragstart']){
  gameRoot.addEventListener(event,e=>e.preventDefault(),{capture:true});
 }
 function stopHeld(){held=null;clearTimeout(holdTimeout);document.querySelectorAll('.controls button').forEach(b=>b.classList.remove('active'));}
-function beginHeld(action){if(held===action)return;stopHeld();held=action;move(action);document.querySelector(`[data-move="${action}"]`)?.classList.add('active');const again=()=>{if(held!==action)return;move(action);holdTimeout=setTimeout(again,80);};holdTimeout=setTimeout(again,380);}
+function beginHeld(action){if(player.dead||held===action)return;stopHeld();held=action;move(action);document.querySelector(`[data-move="${action}"]`)?.classList.add('active');const again=()=>{if(held!==action)return;move(action);holdTimeout=setTimeout(again,80);};holdTimeout=setTimeout(again,380);}
 const keys={ArrowUp:'forward',w:'forward',ArrowDown:'back',s:'back',ArrowLeft:'left',a:'left',ArrowRight:'right',d:'right'};addEventListener('keydown',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(e.key.toLowerCase()==='e'&&!$('panel').open){e.preventDefault();if(!e.repeat)useFloor();return;}if(!action||$('panel').open||switching)return;e.preventDefault();if(!e.repeat)beginHeld(action);});addEventListener('keyup',e=>{let action=keys[e.key]||keys[e.key.toLowerCase()];if(held===action)stopHeld();});addEventListener('blur',stopHeld);document.addEventListener('visibilitychange',()=>{if(document.hidden)stopHeld();});
 document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);beginHeld(b.dataset.move);});for(let event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,stopHeld);b.addEventListener('click',e=>{if(e.detail===0)move(b.dataset.move);});});
-function showPanel(type){if(switching)return;stopHeld();let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図',returnTitle:'タイトルへ戻る'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：発見した扉（緑枠：入口、紫枠：最深部）<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><button id="returnTitle" type="button">タイトルへ戻る</button><p>探索 Phase 2<br>宝箱・罠・戦闘は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};$('returnTitle').onclick=()=>showPanel('returnTitle');}else if(type==='returnTitle'){body.innerHTML='<p>タイトルへ戻りますか？</p><p class="return-title-warning">現在の冒険と探索記録はリセットされます。</p><div class="return-title-actions"><button id="cancelReturnTitle" type="button">キャンセル</button><button id="confirmReturnTitle" type="button">タイトルへ戻ります</button></div>';$('cancelReturnTitle').onclick=()=>showPanel('menu');$('confirmReturnTitle').onclick=()=>{const confirm=$('confirmReturnTitle');if(confirm.disabled)return;confirm.disabled=true;$('cancelReturnTitle').disabled=true;stopHeld();window.location.reload();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';if(!dialog.open)dialog.showModal();if(type==='returnTitle')$('cancelReturnTitle').focus({preventScroll:true});}
+function showPanel(type){if(player.dead||switching||performance.now()<fxUntil)return;stopHeld();if(type==='bag'||type==='equip'){U.inventory(player,type,updateHP);return;}if(type==='journal'){U.journal(floors);return;}let dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent={bag:'もちもの',equip:'そうび',menu:'メニュー',map:'探索地図',returnTitle:'タイトルへ戻る'}[type];if(type==='map'){body.innerHTML='<div class="map-tools"><label for="mapFloorSelect">階層</label><select id="mapFloorSelect"></select></div><canvas id="largeMap" width="300" height="300"></canvas><div class="map-tools map-zoom"><button id="mapMinus" type="button">−</button><span id="mapZoomValue">100%</span><button id="mapPlus" type="button">＋</button><button id="mapFit" type="button">全体</button></div><p>灰色：探索済み　紫の矢印：階段<br>木の扉：入口・最深部　封：未解決　開：解決済<br>宝：宝箱　碑／読：石板　赤：罠　済：解除・開封済<br>ドラッグ・ピンチで地図を操作</p>';setupLargeMap();}else if(type==='menu'){body.innerHTML='<label>視点・耳の揺れ <input type="checkbox" id="bobCheck"></label><button id="reset">この階の入口に戻る</button><button id="p3Journal" type="button">探索手帳</button><button id="returnTitle" type="button">タイトルへ戻る</button><p>探索 Phase 3<br>ボス戦は次工程です。</p>';$('bobCheck').checked=bob;$('bobCheck').onchange=e=>{bob=e.target.checked;try{localStorage.setItem('nyan-dungeon-bob',bob?'on':'off');}catch{}};$('reset').onclick=()=>{dialog.close();reset();};$('p3Journal').onclick=()=>showPanel('journal');$('returnTitle').onclick=()=>showPanel('returnTitle');}else if(type==='returnTitle'){body.innerHTML='<p>タイトルへ戻りますか？</p><p class="return-title-warning">現在の冒険と探索記録はリセットされます。</p><div class="return-title-actions"><button id="cancelReturnTitle" type="button">キャンセル</button><button id="confirmReturnTitle" type="button">タイトルへ戻ります</button></div>';$('cancelReturnTitle').onclick=()=>showPanel('menu');$('confirmReturnTitle').onclick=()=>{const confirm=$('confirmReturnTitle');if(confirm.disabled)return;confirm.disabled=true;$('cancelReturnTitle').disabled=true;stopHeld();window.location.reload();};}else body.innerHTML='<p>探索試作ではまだ獲得・装備機能はありません。Phase 3 で実装予定です。</p>';if(!dialog.open)dialog.showModal();if(type==='returnTitle')$('cancelReturnTitle').focus({preventScroll:true});}
 $('closePanel').onclick=()=>$('panel').close();$('mapButton').onclick=()=>showPanel('map');document.querySelectorAll('[data-panel]').forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
+// Phase 3 event interaction. State is owned by the generated floor, never regenerated on UI reopen.
+let fxUntil=0,shakeUntil=0,fxTimer=0;
+function updateHP(){const s=I.stats(player);document.querySelector('.hp-label b').textContent=player.hp+' / '+s.maxHp;document.querySelector('.hp-track div').style.width=(100*player.hp/s.maxHp)+'%';}
+function nearEvent(){
+ const chest=floor.gates.find(d=>d.unlocked&&same(state,d));if(chest)return {kind:'chest',data:chest};
+ const d=floor.gates.find(d=>!d.unlocked&&same(state,d.approach)&&state.dir===d.dir);if(d)return {kind:'gate',data:d};
+ const h=floor.hints.find(h=>same(state,h));if(h)return {kind:'hint',data:h};
+ return null;
+}
+function rebuild(){buildGeometry();uploadGeometry();}
+function effect(title,image,kind,duration=680){
+ const f=$('p3Fx');clearTimeout(fxTimer);f.className=kind+' active';f.innerHTML='<div>'+(image?U.art(image):'')+'<strong>'+title+'</strong></div>';
+ fxUntil=performance.now()+duration;fxTimer=setTimeout(()=>{f.className='';f.innerHTML='';},duration);
+}
+function interact(){
+ const ev=nearEvent();if(!ev)return;stopHeld();
+ if(ev.kind==='gate'){
+  const d=ev.data;d.discovered=true;U.puzzlePanel(floor,d,()=>{
+   if(d.unlocked)return;d.unlocked=true;$('panel').close();rebuild();reveal();
+   effect('封印が解けた！',doorArt(d),'good',900);notify('宝物部屋が開いたよ！');
+  });return;
+ }
+ if(ev.kind==='hint'){ev.data.discovered=true;reveal();U.showHint(floor,ev.data);return;}
+ const d=ev.data;if(d.opened){notify('この宝箱はもう開けたよ。');return;}
+ const ids=I.openChest(player,d);if(!ids)return;rebuild();reveal();U.reward(d,ids);
+}
+function death(){stopHeld();if($('panel').open)$('panel').close();$('p3Dead').hidden=false;$('floorAction').hidden=true;updateHP();}
+$('p3Restart').onclick=()=>window.location.reload();
+function landingFor(n,t){const f=floorAt(n),choices=f.safe.filter(p=>n!==level||!same(p,state));const p=choices.length?choices[(Math.imul(seed^t.x^Math.imul(t.z,73),0x9e3779b1)>>>0)%choices.length]:f.entry;
+ const dir=dirs.findIndex(([dx,dz])=>f.grid[p.z+dz]?.[p.x+dx]==='.'&&!f.gates.some(d=>!d.unlocked&&d.x===p.x+dx&&d.z===p.z+dz));return {x:p.x,z:p.z,dir:dir<0?0:dir};}
+function onEnter(){
+ const t=floor.traps.find(t=>!t.triggered&&same(state,t));if(!t)return;
+ const loss=I.hit(player,t);if(loss===null)return;stopHeld();rebuild();reveal();alertUntil=performance.now()+800;
+ const name=E.TRAPS[t.type].name;
+ effect(name+'！'+(loss?' HP −'+loss:''),trapArt(t),loss?'hurt':'magic',720);if(loss)shakeUntil=performance.now()+300;
+ if(player.dead){death();return;}
+ const n=t.type==='pit'?level+1:t.type==='back'?level-1:t.type==='teleport'?level:null;
+ if(n!==null&&n>=1&&n<=config.floors){changeFloor(n,t.type==='pit',landingFor(n,t));}
+}
 function resize(){let scale=Math.min(devicePixelRatio||1,1.5,1500/Math.max(canvas.clientWidth,canvas.clientHeight));let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
-function frame(t){resize();const stair=tickStairs(t);let walk=stair.walk,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();if(same(state,floor.exit)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle+stair.y;
+function frame(t){resize();const stair=tickStairs(t);let walk=stair.walk,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){const walked=motion.walk;state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();if(walked)onEnter();if(same(state,floor.exit)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle+stair.y+(bob&&t<shakeUntil?Math.sin(t*.12)*.035:0);
  $('ears').style.transform=`translate(-50%,${bob?Math.abs(walk)*9+Math.sin(t*.002)*1.1:0}px) rotate(${bob?sway*1.5:0}deg)`;$('ears').classList.toggle('alert',t<alertUntil);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(loc.eye,pose.x,camY,pose.z);gl.uniform1f(loc.yaw,pose.yaw);gl.uniform1f(loc.pitch,.085+(bob?walk*.004:0)+stair.pitch);let aspect=canvas.width/canvas.height;gl.uniform1f(loc.aspect,aspect);gl.uniform1f(loc.tanfov,Math.tan((aspect<1?72:65)*Math.PI/360));
  let nearest=lamps.slice().sort((a,b)=>(a.x-pose.x)**2+(a.z-pose.z)**2-((b.x-pose.x)**2+(b.z-pose.z)**2)).slice(0,16);let ls=new Float32Array(64),cs=new Float32Array(48);nearest.forEach((l,i)=>{ls.set([l.x,l.y,l.z,l.intensity],i*4);cs.set(l.col,i*3);});gl.uniform4fv(loc['lights[0]'],ls);gl.uniform3fv(loc['colors[0]'],cs);
@@ -225,5 +290,5 @@ function frame(t){resize();const stair=tickStairs(t);let walk=stair.walk,sway=0;
  let r=[Math.cos(pose.yaw),0,Math.sin(pose.yaw)],n=[Math.sin(pose.yaw),0,-Math.cos(pose.yaw)];for(let o of objects){if((o.x-pose.x)**2+(o.z-pose.z)**2>400)continue;let a=[o.x-r[0]*o.w/2,o.y,o.z-r[2]*o.w/2],b=[o.x+r[0]*o.w/2,o.y,o.z+r[2]*o.w/2],p=[a,b,[b[0],o.y+o.h,b[2]],[a[0],o.y+o.h,a[2]]],u=[[0,1],[1,1],[1,0],[0,0]],data=[];for(let i of [0,1,2,0,2,3])data.push(...p[i],...u[i],...n);gl.bindBuffer(gl.ARRAY_BUFFER,dynamic);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.DYNAMIC_DRAW);drawBuffer(dynamic,6,o.name,true);}
  requestAnimationFrame(frame);}
 // Small read-only debug surface for automated smoke tests.
-window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching}),move,reset,get grid(){return GRID.slice();}};reveal();loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
+window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,assetMissing:missingArt.slice()}),move,reset,get grid(){return GRID.slice();}};reveal();loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
 })().catch(err=>{console.error(err);document.getElementById('loading').textContent='探索画面を読み込めませんでした: '+err.message;});
