@@ -138,7 +138,7 @@ function drawMap(c){
 // Three silent stair steps; swap geometry only after a fully black frame.
 // Keep the existing movement, floor memory and destination rules.
 let stairTravel=null;
-const STAIR_BEAT=200, STAIR_RAMP=115, STAIR_DARKNESS=[0,.33,.67,1];
+const STAIR_BEAT=450, STAIR_RAMP=210, STAIR_BLACK_HOLD=220, STAIR_DARKNESS=[0,.33,.67,1];
 function stairSample(elapsed){
  const beat=Math.max(0,Math.min(2,Math.floor(elapsed/STAIR_BEAT)));
  const within=Math.max(0,Math.min(STAIR_BEAT,elapsed-beat*STAIR_BEAT));
@@ -149,20 +149,23 @@ function changeFloor(n,fromAbove){
  if(switching||motion||n<1||n>config.floors)return false;
  switching=true;stopHeld();$('floorAction').disabled=true;
  const curtain=$('floorFade');curtain.style.opacity='0';curtain.classList.add('active');
- stairTravel={n,fromAbove,start:performance.now(),reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,phase:'steps'};
+ stairTravel={n,fromAbove,last:performance.now(),elapsed:0,blackElapsed:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,phase:'steps'};
  return true;
 }
 function tickStairs(t){
  const s=stairTravel;if(!s)return {y:0,pitch:0,walk:0};
  const curtain=$('floorFade');
+ // Cap the visual clock after dropped frames so the three beats cannot be skipped.
+ const dt=Math.min(80,Math.max(0,t-s.last));s.last=t;
  if(s.phase==='steps'){
-  const elapsed=Math.max(0,t-s.start),q=stairSample(elapsed);
-  if(s.reduced||elapsed>=STAIR_BEAT*3){curtain.style.opacity='1';s.phase='black';return {y:0,pitch:0,walk:0};}
+  s.elapsed+=dt;const q=stairSample(s.elapsed);
+  if(s.elapsed>=STAIR_BEAT*2+STAIR_RAMP){curtain.style.opacity='1';s.phase='black';return {y:0,pitch:0,walk:0};}
   curtain.style.opacity=String(q.opacity);
   const sign=s.fromAbove?-1:1;
-  return bob?{y:sign*(q.step*.036+q.bump*.012),pitch:sign*.035*q.bump,walk:q.bump*.65}:{y:0,pitch:0,walk:0};
+  return bob&&!s.reduced?{y:sign*(q.step*.036+q.bump*.012),pitch:sign*.035*q.bump,walk:q.bump*.65}:{y:0,pitch:0,walk:0};
  }
  if(s.phase==='black'){
+  s.blackElapsed+=dt;if(s.blackElapsed<STAIR_BLACK_HOLD)return {y:0,pitch:0,walk:0};
   try{
    const next=floorAt(s.n);level=s.n;floor=next;GRID=next.grid;spawn={...next.entry};found=next.found;
    state={...(s.fromAbove?next.entry:next.exit)};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
