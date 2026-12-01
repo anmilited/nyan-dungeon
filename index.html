@@ -1,5 +1,20 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#463a4b"><title>にゃんジョン！！ | 探索試作</title><link rel="stylesheet" href="style.css?v=phase1-touch2"></head><body>
-<main id="game" aria-label="にゃんジョン 探索画面"><canvas id="scene" aria-label="一人称ダンジョン"></canvas><div class="vignette"></div>
+<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#463a4b"><title>にゃんジョン！！ | 探索試作</title><link rel="stylesheet" href="style.css?v=phase1-touch2"><link rel="stylesheet" href="title.css?v=phase1-title1"></head><body>
+<section id="titleScreen" class="title-screen" aria-labelledby="titleLogo">
+  <picture class="title-art" aria-hidden="true">
+    <source media="(orientation: portrait)" srcset="assets/title_portrait.webp">
+    <img id="titleArt" src="assets/title_landscape.webp" alt="" draggable="false" fetchpriority="high">
+  </picture>
+  <div class="title-shade" aria-hidden="true"></div>
+  <h1 id="titleLogo" class="title-logo"><span>にゃん</span><span>ジョン！！</span></h1>
+  <div class="title-actions">
+    <button id="startAdventure" class="title-start" type="button">
+      <svg class="title-paw" viewBox="0 0 40 40" aria-hidden="true" focusable="false"><g fill="currentColor"><ellipse cx="9" cy="16" rx="5" ry="7" transform="rotate(-24 9 16)"/><ellipse cx="17" cy="9" rx="5" ry="7" transform="rotate(-8 17 9)"/><ellipse cx="28" cy="10" rx="5" ry="7" transform="rotate(12 28 10)"/><ellipse cx="34" cy="19" rx="4.5" ry="6" transform="rotate(28 34 19)"/><path d="M20 19c-5 0-7 5-11 8-6 5-3 11 3 11 3 0 5-2 8-2s5 2 8 2c6 0 9-6 3-11-4-3-6-8-11-8z"/></g></svg>
+      <span>冒険をはじめる</span>
+      <svg class="title-arrow" viewBox="0 0 20 20" aria-hidden="true" focusable="false"><path d="m7 4 6 6-6 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+  </div>
+</section>
+<main id="game" inert tabindex="-1" aria-label="にゃんジョン 探索画面"><canvas id="scene" aria-label="一人称ダンジョン"></canvas><div class="vignette"></div>
 <section class="hud"><img draggable="false" class="portrait" src="assets/runtime/portrait.png" alt="冒険にゃんこ"><div class="hp"><div class="hp-label"><span class="heart" aria-hidden="true"></span> HP <b>100 / 100</b></div><div class="hp-track"><div></div></div><div class="place">古のにゃんこ遺跡 <small>探索試作</small></div></div></section>
 <nav class="top-actions" aria-label="メニュー"><button data-panel="bag" aria-label="もちもの"><img draggable="false" src="assets/runtime/bag.png" alt="もちもの"></button><button data-panel="equip" aria-label="そうび"><img draggable="false" src="assets/runtime/equip.png" alt="そうび"></button><button data-panel="menu" aria-label="メニュー"><img draggable="false" src="assets/runtime/menu.png" alt="メニュー"></button></nav>
 <div class="status" id="status" aria-live="polite">古のにゃんこ遺跡へようこそ</div>
@@ -8,4 +23,4 @@
 <nav class="controls" aria-label="移動操作"><button data-move="forward" class="up" aria-label="前進"><img draggable="false" src="assets/runtime/up.png" alt=""></button><button data-move="left" class="left" aria-label="左旋回"><img draggable="false" src="assets/runtime/left.png" alt=""></button><span class="control-center" aria-hidden="true"></span><button data-move="right" class="right" aria-label="右旋回"><img draggable="false" src="assets/runtime/right.png" alt=""></button><button data-move="back" class="down" aria-label="後退"><img draggable="false" src="assets/runtime/down.png" alt=""></button></nav>
 <div class="hint">WASD / 矢印キー　前進・後退・90°旋回</div><div class="version">PHASE 1 · B1F</div>
 <div id="loading" class="loading">遺跡を準備しています…</div><dialog id="panel"><div class="panel-top"><h2 id="panelTitle"></h2><button id="closePanel" aria-label="閉じる">×</button></div><div id="panelBody"></div></dialog>
-</main><script src="game.js?v=phase1-touch2"></script></body></html>
+</main><script src="title.js?v=phase1-title1" data-game-src="game.js?v=phase1-touch2"></script></body></html>

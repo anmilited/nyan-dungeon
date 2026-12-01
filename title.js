@@ -1,0 +1,32 @@
+'use strict';
+// Title gate: do not initialize the existing Phase 1 engine until the user starts.
+(()=>{
+ const screen=document.getElementById('titleScreen');
+ const button=document.getElementById('startAdventure');
+ const game=document.getElementById('game');
+ const art=document.getElementById('titleArt');
+ const gameSrc=document.currentScript.dataset.gameSrc;
+ let started=false;
+ for(const event of ['contextmenu','selectstart','dragstart'])screen.addEventListener(event,e=>e.preventDefault(),{capture:true});
+ const updateArt=()=>{art.hidden=art.complete&&!art.naturalWidth;};
+ art.addEventListener('error',updateArt);
+ art.addEventListener('load',updateArt);
+ updateArt();
+ function enterGame(){
+  screen.hidden=true;
+  game.removeAttribute('inert');
+  game.focus({preventScroll:true});
+  const script=document.createElement('script');
+  script.src=gameSrc;
+  script.onerror=()=>{document.getElementById('loading').textContent='探索画面を読み込めませんでした。ページを再読み込みしてください。';};
+  document.body.appendChild(script);
+ }
+ button.addEventListener('click',()=>{
+  if(started)return;
+  started=true;
+  button.disabled=true;
+  screen.classList.add('is-leaving');
+  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  window.setTimeout(enterGame,reduced?0:300);
+ });
+})();
