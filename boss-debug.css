@@ -10,3 +10,11 @@
 /* Give the boss the dominant scale of the approved landscape composition. */
 @media(orientation:landscape){#boss{top:max(4%,calc(20px + var(--bars)*8px));height:70%;width:72%}}
 @media(orientation:landscape) and (max-height:460px){#boss{top:max(5%,calc(16px + var(--bars)*7px));height:65%}}
+
+/* 4.1 artwork revision: the supplied poses share a square canvas and bottom baseline. */
+#boss,#hero{object-fit:contain;object-position:center bottom;transform-origin:50% 100%;background:none}
+.note,#pads img{background:none;filter:none}#pads button.active img{filter:brightness(1.35) drop-shadow(0 0 8px #fff6b9)}
+#vfx{background:none;filter:none;object-fit:contain;mix-blend-mode:screen}
+@media(orientation:portrait){#arena{background-image:url('assets/phase41/arena_portrait.webp?v=41-refine2'),url('assets/phase41/arena.webp');background-position:center,center;background-size:cover,cover}#boss{top:auto;bottom:48%;height:36%;width:100%}#hero{bottom:19%}}
+@media(orientation:landscape){#boss{top:auto;bottom:18%;height:70%;width:72%}}
+@media(orientation:landscape) and (max-height:460px){#boss{bottom:20%;height:65%}}
