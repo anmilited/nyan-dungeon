@@ -47,7 +47,7 @@ function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
  document.querySelectorAll('[data-cell]').forEach(b=>b.onclick=()=>{let i=+b.dataset.cell;if(t==='light'){const j=p.mirrors.findIndex(x=>x.id===i);if(j>=0)s[j]^=1;}else if(t==='gear'){let j=s.indexOf(i);if(j>=0)s.splice(j,1);else if(s.length<p.limit)s.push(i);else message='歯車が足りないよ。外してみよう。';}else if(t==='weight'){let dx=i%p.size-s.player%p.size,dz=Math.floor(i/p.size)-Math.floor(s.player/p.size),j=[[0,-1],[1,0],[0,1],[-1,0]].findIndex(a=>a[0]===dx&&a[1]===dz);if(j>=0)d.puzzleState=P.weightMove(p,s,j);}render();});
  document.querySelectorAll('[data-push]').forEach(b=>b.onclick=()=>{d.puzzleState=P.weightMove(p,d.puzzleState,+b.dataset.push);render();});
  $('p3Reset').onclick=()=>{d.puzzleState=P.clone(p.initial);message='装置を初期状態に戻したよ。';render();};
- $('p3Check').onclick=()=>{if(!P.solved(p,d.puzzleState)){message='まだ封印は解けないみたい。ヒントと配置を見直そう！';render();return;}unlock(d);};
+ $('p3Check').onclick=()=>{if(!P.solved(p,d.puzzleState)){window.NyanAudio?.se('puzzle_wrong');message='まだ封印は解けないみたい。ヒントと配置を見直そう！';render();return;}unlock(d);};
  }
  render();
 }
@@ -62,9 +62,9 @@ function inventory(player,type,refresh){
  html+=itemCard(id,n,button);}
  if(!count)html+='<p>アイテムはまだないよ。宝箱を探そう！</p>';
  panel(type==='equip'?'そうび':'もちもの',html);
- document.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{I.equip(player,b.dataset.equip);refresh();inventory(player,type,refresh);});
- document.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{I.unequip(player,b.dataset.unequip);refresh();inventory(player,type,refresh);});
- document.querySelectorAll('[data-heal]').forEach(b=>b.onclick=()=>{I.heal(player,b.dataset.heal);refresh();inventory(player,type,refresh);});
+ document.querySelectorAll('[data-equip]').forEach(b=>b.onclick=()=>{if(I.equip(player,b.dataset.equip))window.NyanAudio?.se('menu');refresh();inventory(player,type,refresh);});
+ document.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{if(I.unequip(player,b.dataset.unequip))window.NyanAudio?.se('menu');refresh();inventory(player,type,refresh);});
+ document.querySelectorAll('[data-heal]').forEach(b=>b.onclick=()=>{if(I.heal(player,b.dataset.heal))window.NyanAudio?.se('heal');refresh();inventory(player,type,refresh);});
 }
 function reward(d,ids){panel('宝箱を発見！','<div class="p3-reward">'+art('chest_'+d.rarity+'_open')+'<strong>宝箱が開いた！</strong></div>'+ids.map(id=>itemCard(id,1)).join('')+'<button id="p3RewardClose">冒険を続ける</button>');$('p3RewardClose').onclick=()=>$('panel').close();}
 root.NyanPhase3UI={puzzleFor,puzzlePanel,showHint,journal,inventory,reward,art,panel,cluesFor};

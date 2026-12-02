@@ -25,7 +25,7 @@
   if(started)return;
   const mode=document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
   if(!window.nyanProgressDebugMode&&!window.NyanProgress.unlocked(window.nyanProgressStore.data,mode))return;
-  started=true;window.nyanDifficulty=mode;
+  started=true;window.nyanDifficulty=mode;window.NyanAudio?.unlock();window.NyanAudio?.se('menu');
   screen.querySelectorAll('input').forEach(input=>input.disabled=true);
   button.disabled=true;
   screen.classList.add('is-leaving');
