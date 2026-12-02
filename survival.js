@@ -26,7 +26,7 @@
   const cells=pool.filter(p=>roll(seed,'B'+f.level+':enemy:'+key(p))<cfg.rate).slice(0,cfg.cap);
   const min=Math.min(cfg.min,pool.length);
   for(const p of pool){if(cells.length>=min)break;if(!cells.some(q=>key(q)===key(p)))cells.push(p);}
-  f.enemies=cells.map(p=>{const id='B'+f.level+'-E-'+key(p);return {...p,id,type:TYPES[hash(seed,id+':type')%TYPES.length],discovered:false,defeated:false,resolved:false};});
+  f.enemies=cells.map(p=>{const id='B'+f.level+'-E-'+key(p);return {...p,home:{x:p.x,z:p.z},life:0,id,type:TYPES[hash(seed,id+':type')%TYPES.length],discovered:false,defeated:false,resolved:false};});
   f.roamTurn=0;f.encounters=0;f.eventVersion=4;return f;
  }
  function active(f){return f.enemies.filter(e=>!e.resolved&&!e.defeated);}
@@ -36,7 +36,7 @@
  // A completed player step advances both the floor-local grace and run-wide cooldown.
  // Enemies still wander during protection but cannot attack or move onto the player.
  function advance(f,seed,player,run){
-  f.roamTurn++;run.steps++;const cfg=balance(f.roamMode),protectedStep=protectedNow(f,run);
+  f.roamTurn++;run.steps++;const cfg=balance(f.roamMode),protectedStep=protectedNow(f,run)||!!f.merchant&&key(player)===key(f.merchant);
   const alive=active(f),target=key(player),cells=new Set(f.roamCells.map(key));
   const standing=alive.find(e=>key(e)===target);if(standing&&!protectedStep)return standing;
   const dist=protectedStep?new Map():distances(cells,player),occupied=new Set(alive.map(key));
@@ -59,7 +59,7 @@
   return hit;
  }
  // Encourage at least one encounter, but never bypass the agreed grace/cooldown.
- function exitGuard(f,player,run){if(protectedNow(f,run)||f.encounters||key(player)!==key(f.exit))return null;return active(f).sort((a,b)=>(Math.abs(a.x-player.x)+Math.abs(a.z-player.z))-(Math.abs(b.x-player.x)+Math.abs(b.z-player.z)))[0]||null;}
+ function exitGuard(f,player,run){if(protectedNow(f,run)||f.merchant&&key(player)===key(f.merchant)||f.encounters||key(player)!==key(f.exit))return null;return active(f).sort((a,b)=>(Math.abs(a.x-player.x)+Math.abs(a.z-player.z))-(Math.abs(b.x-player.x)+Math.abs(b.z-player.z)))[0]||null;}
  function safeLandings(f){const occupied=new Set(active(f).map(key));return f.safe.filter(p=>!occupied.has(key(p)));}
  function openMimic(p,d,I){
   if(p.dead||!d.unlocked||d.opened||!d.mimic)return null;

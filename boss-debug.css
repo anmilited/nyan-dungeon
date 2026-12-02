@@ -47,3 +47,5 @@
 
 /* Phase 4.2: integrated mode hides tuning controls, not the approved renderer. */
 .integrated #fields,.integrated #statPreview,.integrated #config>details:not(:has(#audioStatus)),.integrated .debugOnly,.integrated #closeConfig,.integrated #audio-crossfade,.integrated #se-pitch{display:none}.integrated #config>details:has(#audioStatus) label:has(#audio-crossfade),.integrated #config>details:has(#audioStatus) label:has(#se-pitch){display:none}.integrated #config{max-width:520px}.integrated #exitBoss{margin-top:12px}#bossName{font-size:inherit}#battle[data-boss="slime_king"] #boss{object-position:center bottom}#battle[data-boss="golem"] #boss{object-position:center bottom}#battle[data-boss="crystal_dragon"] #boss{object-position:center bottom}
+
+#result43{position:absolute;z-index:30;left:50%;top:65%;transform:translate(-50%,-50%);padding:12px 24px;border:2px solid #ffe7a0;border-radius:18px;background:#ffe0a0;color:#543452;font-weight:900;font-size:clamp(16px,4vw,22px);box-shadow:0 4px 20px #211025cc;pointer-events:auto}#result43[hidden]{display:none}
