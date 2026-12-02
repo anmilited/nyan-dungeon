@@ -27,7 +27,7 @@
   }
   const history=player.history||{};return {runId:run.runId,difficulty:run.difficulty,bossDeaths:run.bossDeaths,bossWon,abandoned:run.abandoned||player.dead,consumables:history.consumables||0,equipped:[...(history.equipped||[])],mimics:[...new Set(history.mimics||[])],unlockedIds:[...(history.unlocked||[])],gates,opened,cells,visited,allFloors:floors.size===totalFloors,hp:player.hp,maxHp};
  }
- function validWin(r){return !!(r&&r.bossWon===true&&!r.abandoned&&uint(r.bossDeaths)&&MODES.includes(r.difficulty)&&(!['hard','demon'].includes(r.difficulty)||r.bossDeaths<=2)&&Number.isFinite(r.hp)&&Number.isFinite(r.maxHp)&&r.hp>0&&r.hp<=r.maxHp&&r.maxHp>0);}
+ function validWin(r){return !!(r&&r.bossWon===true&&!r.abandoned&&uint(r.bossDeaths)&&MODES.includes(r.difficulty)&&Number.isFinite(r.hp)&&Number.isFinite(r.maxHp)&&r.hp>0&&r.hp<=r.maxHp&&r.maxHp>0);}
  function qualify(r){if(!validWin(r))return [];
   return ids.filter(id=>({gold:r.bossDeaths===0,silver:r.bossDeaths<=1,bronze:r.bossDeaths<=2,explorer:r.allFloors&&uint(r.gates)&&r.opened===r.gates,survivor:r.hp*10<=r.maxHp,saver:r.consumables===0,bare:Array.isArray(r.equipped)&&r.equipped.length===0,mimic:Array.isArray(r.mimics)&&new Set(r.mimics).size>=3,mapper:r.allFloors&&r.cells>0&&r.visited===r.cells})[id]);
  }

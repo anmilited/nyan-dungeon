@@ -32,7 +32,7 @@
  const mode=continuing?d?.mode:document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
  if(continuing&&(!d||!['active','finished'].includes(d.status)))throw Error('再開できる冒険がありません');
  if(!continuing&&!window.NyanProgress.unlocked(window.nyanProgressStore.data,mode))throw Error('難易度が未解放です');
- if(!continuing&&(r.kind==='error'||d&&['active','finished'].includes(d.status))){if(!confirm('保存済みの冒険を破棄して新しく始めますか？ メダル・称号・解放は維持されます。')){saves.release();started=false;button.disabled=resume.disabled=false;refreshSave();return;}saves.discard();}
+ if(!continuing&&(r.kind==='error'||d&&['active','finished'].includes(d.status))){if(!confirm('保存済みの冒険を破棄して新しく始めますか？ メダル・称号・解放は維持されます。')){saves.release();started=false;button.disabled=resume.disabled=false;refreshSave();return;}if(d?.run?.portalUid&&d.run.highestFloor)await portal?.record(d.run.runId,d.mode,d.run.highestFloor,d.run.portalUid);saves.discard();}
  const p=await Promise.race([refreshProfile(),new Promise(r=>setTimeout(()=>r(null),2500))]);window.nyanPortalOwner=continuing?d.run.portalUid||null:p?.uid||null;window.nyanResume=continuing?d:null;window.nyanDifficulty=mode;window.NyanAudio?.se('menu');screen.querySelectorAll('input').forEach(input=>input.disabled=true);screen.classList.add('is-leaving');window.setTimeout(()=>enterGame(),matchMedia('(prefers-reduced-motion: reduce)').matches?0:300);
  }catch(err){saves.release();started=false;button.disabled=resume.disabled=false;status.textContent=err.message;}}
  button.addEventListener('click',e=>void begin(e,false));resume.addEventListener('click',e=>void begin(e,true));

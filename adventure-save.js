@@ -1,6 +1,6 @@
 'use strict';
 (function saveModule(root){
- const KEY='nyan-dungeon-adventure-v1',LOCK='nyan-dungeon-adventure-writer-v1',LIMIT=3500000,MODES={easy:3,normal:5,hard:10,demon:30};
+ const KEY='nyan-dungeon-adventure-v1',LOCK='nyan-dungeon-adventure-writer-v1',FAULT='nyan-dungeon-adventure-fault-v1',LIMIT=3500000,MODES={easy:3,normal:5,hard:10,demon:30};
  const integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max;
  const pack=(v)=>JSON.stringify(v,(_,x)=>x instanceof Set?{$set:[...x]}:x instanceof Map?{$map:[...x]}:x);
  const unpack=s=>JSON.parse(s,(k,v)=>v&&typeof v==='object'&&Object.keys(v).length===1&&Array.isArray(v.$set)?new Set(v.$set):v&&typeof v==='object'&&Object.keys(v).length===1&&Array.isArray(v.$map)?new Map(v.$map):v);
@@ -16,10 +16,10 @@
  if(d.status==='finished'&&!d.victory)throw Error('勝利記録が不正です');
  return d;}
  function create(storage){let held=false,raw=null,gen=0,release=null;
- function read(){try{const s=storage.getItem(KEY);if(s===null)return {kind:'empty'};if(s.length>LIMIT)throw Error('保存容量が不正です');return {kind:'ok',data:validate(unpack(s)),raw:s};}catch(e){return {kind:'error',error:String(e.message||e)};}}
+ function read(){try{const s=storage.getItem(KEY),fault=storage.getItem(FAULT);if(s===null){if(fault)throw Error('前回の保存更新が失敗しました。古い状態への復帰はできません。');return {kind:'empty'};}if(s.length>LIMIT)throw Error('保存容量が不正です');const data=validate(unpack(s));if(fault&&JSON.parse(fault).generation===data.generation)throw Error('前回の保存更新が失敗しました。古い状態への復帰はできません。');return {kind:'ok',data,raw:s};}catch(e){return {kind:'error',error:String(e.message||e)};}}
  async function acquire(locks){if(held)return true;if(!locks?.request)throw Error('このブラウザは冒険の排他保存に対応していません');
- return new Promise((resolve,reject)=>{locks.request(LOCK,{ifAvailable:true},async lock=>{if(!lock){resolve(false);return;}held=true;try{const current=read();raw=storage.getItem(KEY);gen=current.kind==='ok'?current.data.generation:0;resolve(true);await new Promise(r=>release=r);}finally{held=false;release=null;}}).catch(reject);});}
- function write(data){if(!held)throw Error('冒険の保存権限がありません');if(storage.getItem(KEY)!==raw)throw Error('別のタブが保存を変更しました');const d={...data,version:1,generation:gen+1};validate(d);const next=pack(d);if(next.length>LIMIT)throw Error('冒険の保存容量を超えました');storage.setItem(KEY,next);raw=next;gen=d.generation;return gen;}
+ return new Promise((resolve,reject)=>{locks.request(LOCK,{ifAvailable:true},async lock=>{if(!lock){resolve(false);return;}held=true;try{const current=read();raw=storage.getItem(KEY);gen=current.kind==='ok'?current.data.generation:0;if(current.kind==='error'&&raw)try{const n=unpack(raw)?.generation;if(integer(n,1,Number.MAX_SAFE_INTEGER-1))gen=n;}catch{}resolve(true);await new Promise(r=>release=r);}finally{held=false;release=null;}}).catch(reject);});}
+ function write(data){if(!held)throw Error('冒険の保存権限がありません');if(storage.getItem(KEY)!==raw)throw Error('別のタブが保存を変更しました');const d={...data,version:1,generation:gen+1};validate(d);const next=pack(d);if(next.length>LIMIT)throw Error('冒険の保存容量を超えました');try{storage.setItem(KEY,next);}catch(err){try{storage.setItem(FAULT,JSON.stringify({generation:gen}));}catch{}throw err;}raw=next;gen=d.generation;try{storage.removeItem?.(FAULT);}catch{}return gen;}
  return {read,acquire,write,discard:()=>write({status:'discarded'}),release(){release?.();},get held(){return held;}};}
- const api={KEY,LOCK,MODES,pack,unpack,validate,create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else{root.NyanSave=api;try{root.NyanSaveStore=create(root.localStorage);}catch{root.NyanSaveStore=create({getItem(){throw Error('保存領域を利用できません');},setItem(){throw Error('保存領域を利用できません');}});}}
+ const api={KEY,LOCK,FAULT,MODES,pack,unpack,validate,create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else{root.NyanSave=api;try{root.NyanSaveStore=create(root.localStorage);}catch{root.NyanSaveStore=create({getItem(){throw Error('保存領域を利用できません');},setItem(){throw Error('保存領域を利用できません');}});}}
 })(typeof globalThis!=='undefined'?globalThis:this);
