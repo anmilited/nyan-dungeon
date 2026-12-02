@@ -13,7 +13,7 @@
   function gains(){if(!ctx)return;for(const [node,k] of [[musicGain,'bgm'],[seGain,'se']]){node.gain.cancelScheduledValues(ctx.currentTime);node.gain.setTargetAtTime(level(k),ctx.currentTime,.025);}}
   function set(patch){for(const k of ['bgm','se'])if(typeof patch[k]==='number'&&Number.isFinite(patch[k]))settings[k]=volume(patch[k]);for(const k of ['bgmMute','seMute','mute'])if(typeof patch[k]==='boolean')settings[k]=patch[k];try{env.localStorage.setItem(KEY,JSON.stringify(settings));}catch{}gains();return {...settings};}
   function load(name){if(!ctx||!BGM.includes(name)&&!SE.includes(name))return Promise.resolve(null);if(buffers.has(name))return buffers.get(name);
-   const promise=(async()=>{for(const ext of formats){try{const r=await env.fetch('assets/audio/'+name+'.'+ext);if(!r.ok)continue;const data=await r.arrayBuffer();return await ctx.decodeAudioData(data);}catch{}}return null;})();
+   const promise=(async()=>{for(const ext of formats){try{const path='assets/audio/'+name+'.'+ext;if(env.NyanAssets)return await env.NyanAssets.audio(ctx,path,env,{priority:BGM.includes(name)?2:1});const r=await env.fetch(path);if(!r.ok)continue;const data=await r.arrayBuffer();return await ctx.decodeAudioData(data);}catch{}}return null;})();
    buffers.set(name,promise);promise.then(b=>{if(!b&&buffers.get(name)===promise)buffers.delete(name);});return promise;
   }
   function stopMusic(fade=.14){const c=current;if(!c)return;current=null;positions.set(c.name,(c.offset+Math.max(0,ctx.currentTime-c.started))%c.buffer.duration);const now=ctx.currentTime;try{c.gain.gain.cancelScheduledValues(now);c.gain.gain.setValueAtTime(c.gain.gain.value,now);c.gain.gain.linearRampToValueAtTime(0,now+fade);c.source.stop(now+fade);}catch{}return now+fade;}
@@ -49,7 +49,7 @@
   doc.addEventListener('visibilitychange',visibility);
   for(const event of ['pointerup','touchend','keydown','click'])doc.addEventListener(event,e=>{if(e.isTrusted===false)return;if(!ready||ctx?.state!=='running'||desired&&current?.name!==desired)void unlock(true);},{capture:true,passive:true});
   env.addEventListener('pagehide',()=>{hidden=true;version++;stopEffects();if(ctx)void ctx.suspend().catch(()=>{});});
-  env.addEventListener('pageshow',visibility);
+  env.addEventListener('pageshow',visibility);env.addEventListener('online',()=>{if(ready&&!hidden)void sync().catch(()=>{});});
   return {bgm,se,unlock,end,set,get settings(){return {...settings};},get state(){return {ready,desired,playing:current?.name||null,formatOrder:formats.slice(),cached:[...buffers.keys()],hidden,context:ctx?.state||'not-started',lastError};}};
  }
  if(typeof module!=='undefined'&&module.exports){module.exports={create,BGM,SE,KEY};return;}
