@@ -23,3 +23,17 @@
 @media (orientation:landscape) and (max-height:460px){.title-screen{padding-top:max(10px,env(safe-area-inset-top));padding-bottom:max(14px,calc(env(safe-area-inset-bottom) + 8px))}.title-logo{font-size:clamp(30px,10vh,60px)}.title-start{min-height:44px;padding:8px 25px;font-size:clamp(17px,5vh,23px)}}
 @media (max-width:350px){.title-start{padding-left:13px;padding-right:13px;gap:7px;font-size:18px}}
 @media (prefers-reduced-motion:reduce){.title-screen,.title-start{transition:none}}
+
+/* Official logo. The existing background, actions and game UI remain unchanged. */
+.title-screen{gap:6px;overflow-x:hidden;overflow-y:auto}
+.title-screen>.title-actions{flex:0 0 auto}
+.title-logo{flex:0 1 auto;min-width:0;max-width:100%}
+.title-logo-fallback{display:block}
+.title-logo-fallback[hidden],.title-logo-image[hidden]{display:none}
+.title-logo .title-logo-fallback>span:first-child{color:#ffe1a9}
+.title-logo .title-logo-fallback>span:last-child{color:#ffd5df}
+.title-logo.has-logo{width:min(53vw,100%,calc(35vh * 1536 / 673));height:auto;aspect-ratio:1536/673;min-height: min(52px,16vh);max-height:35vh;display:flex;align-items:flex-start;justify-content:center;transform:none;filter:none;text-shadow:none;-webkit-text-stroke:0;pointer-events:none}
+.title-logo-image{display:block;min-width:0;min-height:0;width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;object-position:center top;-webkit-user-drag:none;user-drag:none}
+@supports(height:100dvh){.title-logo.has-logo{width:min(53vw,100%,calc(35dvh * 1536 / 673));max-height:35dvh;min-height:min(52px,16dvh)}}
+@media(orientation:portrait){.title-logo.has-logo{width:min(90vw,100%);max-height:40vh;min-height:min(52px,16vh)}}
+@supports(height:100dvh){@media(orientation:portrait){.title-logo.has-logo{max-height:40dvh;min-height:min(52px,16dvh)}}}

@@ -12,6 +12,9 @@
  art.addEventListener('error',updateArt);
  art.addEventListener('load',updateArt);
  updateArt();
+ const logo=document.getElementById('titleLogo'),logoImage=document.getElementById('titleLogoImage'),fallback=logo.querySelector('.title-logo-fallback');
+ function updateLogo(){const ok=logoImage.complete&&logoImage.naturalWidth>0;logoImage.hidden=!ok;fallback.hidden=ok;logo.classList.toggle('has-logo',ok);}
+ logoImage.addEventListener('load',updateLogo);logoImage.addEventListener('error',updateLogo);updateLogo();
  function enterGame(){
   screen.hidden=true;
   game.removeAttribute('inert');
