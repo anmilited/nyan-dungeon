@@ -3,7 +3,7 @@
  const TABLE={hard:{3:{key:'hard_slime',potions:{hp_small:3,hp_large:1}},6:{key:'hard_golem',potions:{hp_small:3,hp_large:2}}},demon:{7:{key:'demon_slime',potions:{hp_large:3}},14:{key:'demon_golem',potions:{hp_large:4}},21:{key:'demon_dragon',potions:{hp_large:5,full_heal:1}}}};
  const mid=(mode,n)=>TABLE[mode]?.[n]||null;
  const init=run=>{run.bosses={};run.checkpoint=0;return run;};
- const record=(run,n)=>run.bosses[n]||(run.bosses[n]={defeats:0,cleared:false});
+ const record=(run,n)=>run.bosses[n]||(run.bosses[n]={id:run.difficulty+':B'+n,defeats:0,cleared:false});
  const cleared=(run,n)=>!!run.bosses[n]?.cleared;
  const pending=(run,mode,n)=>!!mid(mode,n)&&!cleared(run,n);
  const bossKey=(run,mode,n,total)=>pending(run,mode,n)?mid(mode,n).key:n===total?mode:null;

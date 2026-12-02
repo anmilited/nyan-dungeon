@@ -164,7 +164,7 @@ function drawMap(c){
   ctx.fillStyle='#fff5d9';ctx.font='bold '+Math.max(7,Math.floor(unit*.78))+'px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,ox+(p.x+.5)*unit,oy+(p.z+.5)*unit);
  }
  // Map glyphs preserve event status, and use the same approved art when installed.
- function mark(p,image,label,color){const cx=ox+(p.x+.5)*unit,cy=oy+(p.z+.5)*unit;ctx.save();ctx.fillStyle=color;ctx.fillRect(cx-unit*.46,cy-unit*.46,unit*.92,unit*.92);const im=artImages['p3_'+image];if(im){ctx.drawImage(im,cx-unit*.41,cy-unit*.41,unit*.82,unit*.82);if(['済','読','開'].includes(label)){ctx.fillStyle=color;ctx.fillRect(cx+unit*.06,cy+unit*.05,unit*.4,unit*.4);ctx.font='bold '+Math.max(5,Math.floor(unit*.40))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx+unit*.26,cy+unit*.25);}}else{ctx.font='bold '+Math.max(6,Math.floor(unit*.74))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx,cy);}ctx.restore();}
+ function mark(p,image,label,color){const cx=ox+(p.x+.5)*unit,cy=oy+(p.z+.5)*unit;ctx.save();ctx.fillStyle=color;ctx.fillRect(cx-unit*.46,cy-unit*.46,unit*.92,unit*.92);const im=artImages['p3_'+image];if(im){ctx.drawImage(im,cx-unit*.41,cy-unit*.41,unit*.82,unit*.82);if(['済','読','開','中'].includes(label)){ctx.fillStyle=color;ctx.fillRect(cx+unit*.06,cy+unit*.05,unit*.4,unit*.4);ctx.font='bold '+Math.max(5,Math.floor(unit*.40))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx+unit*.26,cy+unit*.25);}}else{ctx.font='bold '+Math.max(6,Math.floor(unit*.74))+'px sans-serif';ctx.fillStyle='#fff5dc';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,cx,cy);}ctx.restore();}
  for(const d of f.gates){if(!d.discovered)continue;if(d.unlocked&&f.found.has(key(d.x,d.z)))mark(d,chestArt(d),d.opened?'済':'宝',d.opened?'#738b68':'#b78a39');else mark(d,doorArt(d),d.unlocked?'開':'封',d.unlocked?'#738b68':'#9a526c');}
  for(const d of f.hiddenRooms||[])if(d.discovered&&f.found.has(key(d.x,d.z)))mark(d,chestArt(d),d.opened?'済':'宝',d.opened?'#a78a4a':'#e0b650');
  if(f.merchant&&f.found.has(key(f.merchant.x,f.merchant.z)))mark(f.merchant,'merchant','商','#856b42');
@@ -316,7 +316,7 @@ function restoreCheckpoint(){
  const n=MB.resetAfter(run,planned,floors,floorSeeds,fresh,player,I);
  level=n;floor=floorAt(n);GRID=floor.grid;spawn={...floor.entry};found=floor.found;state={...spawn};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
  motion=null;stairTravel=null;switching=false;mapLevel=n;mapZoom=1;mapX=mapY=0;fxUntil=0;shakeUntil=0;alertUntil=0;collapse=null;
- clearTimeout(lootTimer);$('lootToast').hidden=true;$('p3Fx').className='';$('p3Fx').innerHTML='';$('p38Collapse').className='p38-collapse';$('floorFade').classList.remove('active');$('floorFade').style.opacity='0';$('floorAction').disabled=false;
+ clearTimeout(lootTimer);clearTimeout(fxTimer);$('lootToast').hidden=true;$('p3Fx').className='';$('p3Fx').innerHTML='';$('p38Collapse').className='p38-collapse';$('floorFade').classList.remove('active');$('floorFade').style.opacity='0';$('floorAction').disabled=false;
  const revived=AD.reviveRun(floors,level,state,run);V.rest(floor,roam);rebuild();return revived;
  }
  function midVictory(result,bk){
