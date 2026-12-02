@@ -6,7 +6,7 @@
  const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),num=(n,d,a,b)=>Number.isFinite(Number(n))?clamp(Number(n),a,b):d;
  function rng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return ((t^(t>>>14))>>>0)/4294967296;};}
  function create(I,options={}){
-  const mode=MODES[options.mode]?options.mode:'easy',m=MODES[mode],p=options.player||I.newPlayer();
+  const mode=MODES[options.mode]||root.NyanBossConfig.MID_BOSSES[options.mode]?options.mode:'easy',m=root.NyanBossConfig.get(mode),p=options.player||I.newPlayer();
   if(!options.player){
   for(const slot of Object.keys(I.SLOTS)){const id=options.equipment?.[slot];if(I.ITEMS[id]?.type===slot){p.inventory[id]=1;I.equip(p,id);}}
   for(const id of POTIONS)p.inventory[id]=Math.floor(num(options.items?.[id]??p.inventory[id]??0,0,0,99));
