@@ -1,7 +1,7 @@
 'use strict';
 (function(root){
  const COLORS=['#ff3567','#20b8ff','#ffc93e','#5cfa51'],TAU=Math.PI*2;
- const DEFAULT={power:1,rings:5,diameter:.92,particles:54,lifetime:1,rage:1.65,quality:'full',normalBpm:144,rageBpm:180,normalOffset:0,rageOffset:0};
+ const DEFAULT={power:1,rings:5,diameter:.92,particles:54,lifetime:1,rage:1.65,quality:'full',normalBpm:144,rageBpm:184,normalOffset:0,rageOffset:0};
  const cap=(v,a,b)=>Math.max(a,Math.min(b,v)),mix=(a,b,t)=>a+(b-a)*t,ease=x=>1-(1-x)**3;
  const comboBoost=n=>n>=50?1.6:n>=30?1.4:n>=10?1.2:1;
  function beat(audio,bpm,offset=0){if(!audio||audio.paused||audio.seeking||!Number.isFinite(audio.currentTime))return 0;const v=(audio.currentTime-offset)*bpm/60;if(v<0)return 0;return Math.pow(1-(v%1),3);}
@@ -35,7 +35,7 @@
   function clear(){for(const p of Object.values(pools))for(const v of p)v.end=0;for(const [ctx,cv] of [[c,canvas],[b,bloom]])if(ctx){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);}active=false;frame=0;peak=0;emitted=0;}
   function counts(t=clock()){return Object.fromEntries(Object.entries(pools).map(([k,p])=>[k,p.reduce((n,v)=>n+Number(v.end>t),0)]));}
   function render(t,{rage=false,pulse=0,track=null,enabled=true}={}){if(!c||!b)return;const begin=clock();resize();if(frame){const dt=t-frame;if(dt>0&&dt<150)ema=ema*.95+dt*.05;}frame=t;if(!enabled||!cfg.power){if(active)clear();return;}active=true;for(const [ctx,cv,d] of [[c,canvas,dpr],[b,bloom,bdpr]]){ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,cv.width,cv.height);ctx.setTransform(d,0,0,d,0,0);ctx.globalCompositeOperation='lighter';ctx.lineCap='round';}environment(t,rage,pulse,track);
-   for(const [name,pool] of Object.entries(pools))for(const a of pool){if(a.end<=t)continue;const delay=a.delay||0;if(t<a.start+delay)continue;const q=cap((t-a.start-delay)/(a.end-a.start-delay),0,1),fade=(1-q)**1.25,alpha=Math.min(1,a.amp)*fade,x=a.x*w,y=a.y*h;
+   for(const [name,pool] of Object.entries(pools))for(const a of pool){if(a.end<=t)continue;const delay=a.delay||0;if(t<a.start+delay)continue;const q=cap((t-a.start-delay)/(a.end-a.start-delay),0,1),fade=(1-q)**1.25,alpha=Math.min(1.8,a.amp)*fade*.82,x=a.x*w,y=a.y*h;
     if(name==='ring'){const r=S*a.radius*ease(q);circle(b,x,y,r,a.color,S*.034*(1-q)+2,alpha*.65);circle(c,x,y,r,a.color,S*.013*(1-q)+1,alpha*.85);circle(c,x,y,r,'#fff9e9',Math.max(1,S*.004*(1-q)),alpha*.65);}
     else if(name==='core'){const r=S*a.radius*(.4+ease(q));glow(b,x,y,r,a.color,alpha*.85);glow(c,x,y,r*.34,a.color,alpha*.72);}
     else if(name==='ray'){const ang=a.angle,r=S*a.length*ease(q),start=r*.28,xx=Math.cos(ang),yy=Math.sin(ang);line(b,x+xx*start,y+yy*start,x+xx*r,y+yy*r,a.color,S*a.width*4,alpha*.68);line(c,x+xx*start,y+yy*start,x+xx*r,y+yy*r,'#fff7df',Math.max(.8,S*a.width),alpha*.85);}
@@ -43,7 +43,7 @@
     else if(name==='beam'){const bot=x+a.width*w*(a.lane+.5)/4,top=x+a.width*w*(.33+(a.lane+.5)*.085),base=y+a.height*h,head=mix(base,y,ease(q));line(b,bot,base,mix(bot,top,ease(q)),head,a.color,S*.10*fade+2,alpha*.56);line(c,bot,base,mix(bot,top,ease(q)),head,'#fffbe8',S*.012*fade+1,alpha*.85);}
     else if(name==='wave'){const pos=x+a.width*w*(a.lane+.5)/4,yy=y+a.height*h,r=a.width*w*ease(q);for(const sign of [-1,1]){const xx=cap(pos+sign*r,x,x+a.width*w),tail=cap(xx-sign*S*.16,x,x+a.width*w);line(b,tail,yy,xx,yy,a.color,S*.05,alpha*.75);line(c,tail,yy,xx,yy,'#fff5d9',3,alpha*.95);glow(c,xx,yy,S*.035,a.color,alpha*.8);}}
    }c.globalAlpha=b.globalAlpha=1;cost=cost*.9+(clock()-begin)*.1;if(t-lastStats>500){lastStats=t;adapt=ema>26||cost>9?Math.max(.35,adapt*.8):Math.min(1,adapt+.05);peak=Math.max(peak,counts(t).particle);}}
-  return {settings,fire,impact,render,clear,counts,stats:()=>({fps:1000/ema,drawMs:cost,scale:adapt,peak,emitted,counts:counts(),config:{...cfg}})};
+  return {settings,fire,impact,render,clear,counts,config:()=>({...cfg}),stats:()=>({fps:1000/ema,drawMs:cost,scale:adapt,peak,emitted,counts:counts(),config:{...cfg}})};
  }
  const api={create,beat,comboBoost,DEFAULT};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NyanBossLight=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
