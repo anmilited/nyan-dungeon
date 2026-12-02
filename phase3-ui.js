@@ -2,6 +2,11 @@
 (function(root){
 const P=root.NyanPuzzles,I=root.NyanItems,E=root.NyanEvents,$=id=>document.getElementById(id);
 const art=(name,cls='p3-art')=>'<img draggable="false" class="'+cls+'" src="assets/phase3/'+name+'.png" alt="" onerror="this.hidden=true">';
+// Visual-only Phase 3.7 polish. Directions use the existing N/E/S/W indices.
+// The supplied source/receiver graphics point east at rest.
+const arrows=['↑','→','↓','←'],dirsJP=['北','東','南','西'];
+const puzzleArt=(name,dir=null,spin=null)=>'<img draggable="false" class="p3-cell-art p36-puzzle-art'+(spin===null?'':spin?' spin-ccw':' spin-cw')+'" src="assets/phase36/puzzles/'+name+'.png" alt=""'+(dir===null?'':' style="--puzzle-angle:'+((dir-1)*90)+'deg"')+' onload="this.parentElement.classList.add(\'p36-art-ready\')" onerror="this.hidden=true;this.parentElement.classList.remove(\'p36-art-ready\')">';
+const rotBadge=(rot,required=false)=>'<span class="p36-rot '+(required?'required':'actual')+'" title="'+(required?'必要な回転：':'現在の回転：')+(rot?'反時計回り':'時計回り')+'" aria-hidden="true"><svg viewBox="0 0 24 24"><g '+(rot?'transform="translate(24 0) scale(-1 1)"':'')+' fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 10a7 7 0 1 0-2 7"/><path d="M19 4v6h-6"/></g></svg></span>';
 const tier=['木の封印','鉄の封印','魔法の封印','古代の封印'],rarity=['通常','レア','伝説'];
 const names={attack:'攻撃',defense:'防御',maxHp:'最大HP',trapReduction:'罠軽減',heal:'回復'};
 const statText=d=>Object.entries(d.stats).map(([k,v])=>names[k]+(k==='heal'?' ':' +')+(v==='full'?'全回復':v)).join(' / ');
@@ -24,20 +29,29 @@ function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
  }else{
  const size=p.size,trace=t==='light'?P.trace(p,s):null,mesh=t==='gear'?P.gears(p,s):null;
  html+='<p>'+(t==='light'?'鏡を回して光源と受光器をつなぐ。':t==='weight'?'隣のマスを押すか、方向ボタンで移動。箱をすべて床スイッチへ。':'軸を押して歯車を付け外し。残り '+(p.limit-s.length)+' 個。')+'</p>';
- html+='<div class="p3-board" style="--cols:'+size+'">';
+ html+='<div class="p3-board '+(t==='light'||t==='gear'?'p36-illustrated':'')+'" style="--cols:'+size+'">';
  for(let i=0;i<size*size;i++){
- let label='',cls='',img='',enabled=false;
+ let label='',cls='',img='',enabled=false,badges='',description='';
  if(t==='light'){
  const m=p.mirrors.findIndex(a=>a.id===i),a=p.source.z*size+p.source.x,b=p.target.z*size+p.target.x;
- if(i===a){label='光'+['↑','→','↓','←'][p.source.dir];cls='source';}else if(i===b){label='受'+['↑','→','↓','←'][p.target.dir];cls='target';}else if(p.walls.includes(i)){cls='wall';label='岩';}
- else if(m>=0){enabled=true;cls='mirror';label=s[m]===0?'/':'\\';}
+ if(i===a){label='光'+arrows[p.source.dir];description='光源・'+dirsJP[p.source.dir]+'向きに出射';cls='source';img=puzzleArt('light_source',p.source.dir);}
+ else if(i===b){label='受'+arrows[p.target.dir];description='受光器・'+dirsJP[p.target.dir]+'向きの光を受ける';cls='target';img=puzzleArt('light_receiver',p.target.dir);}
+ else if(p.walls.includes(i)){cls='wall';label='岩';description='光を遮る岩';img=puzzleArt('light_rock');}
+ else if(m>=0){enabled=true;cls='mirror';label=s[m]===0?'/':'\\';description=s[m]===0?'右上がりの鏡':'右下がりの鏡';img=puzzleArt(s[m]===0?'mirror_slash':'mirror_backslash');}
  if(trace.cells.includes(i))cls+=' lit';
  }else if(t==='weight'){
  if(p.walls.includes(i)){cls='wall';}else{enabled=true;if(p.targets.includes(i)){cls='target';img=art('switch','p3-cell-art');}if(s.boxes.includes(i)){cls+=' crate';img=art('crate','p3-cell-art');label='箱';}if(i===s.player){img='<img draggable="false" src="assets/runtime/portrait.png" class="p3-cell-art" alt="">';label='自';}}
- }else{if(i===p.start){label='始';cls='source';}else if(i===p.target){label='終';cls='target';}else if(p.axes.includes(i)){enabled=true;label=s.includes(i)?'歯':'軸';cls=s.includes(i)?'geared':'axle';if(s.includes(i))img=art('gear','p3-cell-art');}if(mesh.rot.has(i)){cls+=' lit';label+=mesh.rot.get(i)?' ↶':' ↷';}}
- html+='<button type="button" class="p3-cell '+cls+'" data-cell="'+i+'" '+(enabled?'':'disabled')+' aria-label="マス '+(i+1)+' '+label+'">'+img+'<span>'+label+'</span></button>';
+ }else{
+ const rot=mesh.rot.has(i)?mesh.rot.get(i):null;
+ if(i===p.start){label='始';description='動力の始点';cls='source';img=puzzleArt('gear_start');}
+ else if(i===p.target){label='終';description='終点・必要な回転は'+(p.direction?'反時計回り':'時計回り');cls='target';img=puzzleArt('gear_goal');badges+=rotBadge(p.direction,true);}
+ else if(p.axes.includes(i)){enabled=true;const placed=s.includes(i);label=placed?'歯':'軸';description=placed?'設置済み歯車':'空の軸';cls=placed?'geared':'axle';img=puzzleArt(placed?'gear_piece':'gear_axle',null,placed?rot:null);}
+ if(rot!==null){cls+=' lit';label+=rot?' ↶':' ↷';description+='・'+(rot?'反時計回り':'時計回り');badges+=rotBadge(rot);}
+ }
+ html+='<button type="button" class="p3-cell '+cls+'" data-cell="'+i+'" '+(enabled?'':'disabled')+' aria-label="マス '+(i+1)+' '+(description||label)+'">'+img+'<span class="p36-cell-label">'+label+'</span>'+badges+'</button>';
  }
  html+='</div>';
+ if(t==='gear')html+='<div class="p36-gear-legend"><span><i class="p36-legend-actual"></i>現在の回転</span><span><i class="p36-legend-required"></i>終点に必要な回転</span></div>';
  if(t==='weight')html+='<div class="p3-move">'+['上','右','下','左'].map((x,i)=>'<button data-push="'+i+'">'+x+'</button>').join('')+'</div>';
  }
  html+='<p class="p3-result" aria-live="polite">'+message+'</p><div class="p3-actions"><button id="p3Reset">最初から</button><button id="p3Check">封印を解く</button></div>';

@@ -1,0 +1,30 @@
+/* Puzzle art only. Existing puzzle state, controls and scene remain unchanged. */
+#panelBody .p36-illustrated{width:100%;max-width:390px}
+#panelBody .p36-illustrated .p3-cell{isolation:isolate}
+#panelBody .p36-illustrated .p36-puzzle-art{inset:0;width:100%;height:100%;object-fit:contain;transform:rotate(var(--puzzle-angle,0deg));filter:drop-shadow(0 1px 1px #392b2677);z-index:1;pointer-events:none}
+#panelBody .p36-illustrated .p36-puzzle-art[hidden]{display:none}
+#panelBody .p36-art-ready .p36-cell-label{visibility:hidden}
+#panelBody .p36-illustrated .p3-cell.lit{box-shadow:inset 0 0 0 2px #fff18b,inset 0 0 12px #fff2b577}
+#panelBody .p36-illustrated .p3-cell:focus-visible{outline-offset:-3px;z-index:2}
+#panelBody .p36-illustrated .p36-rot{position:absolute;z-index:3;display:grid;place-items:center;bottom:2px;right:2px;width:clamp(15px,34%,26px);aspect-ratio:1;border-radius:50%;background:#58402f;color:#fff7ce;border:1px solid #f9d884;box-shadow:0 1px 2px #33251c99;pointer-events:none}
+#panelBody .p36-illustrated .p36-rot.required{top:2px;left:2px;bottom:auto;right:auto;background:#fff1ce;color:#6a4730;border-color:#89643f}
+.p36-rot svg{width:90%;height:90%}
+.p36-gear-legend{display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:11px;color:#654631;margin-top:6px}
+.p36-gear-legend span{display:flex;align-items:center;gap:4px}
+.p36-gear-legend i{display:inline-block;width:11px;height:11px;border-radius:50%;background:#58402f;border:1px solid #f9d884}
+.p36-gear-legend .p36-legend-required{background:#fff1ce;border-color:#89643f}
+#panelBody .p36-illustrated .spin-cw{animation:p36GearCW 2s linear infinite}
+#panelBody .p36-illustrated .spin-ccw{animation:p36GearCCW 2s linear infinite}
+@keyframes p36GearCW{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+@keyframes p36GearCCW{from{transform:rotate(0deg)}to{transform:rotate(-360deg)}}
+@media(prefers-reduced-motion:reduce){#panelBody .p36-illustrated .spin-cw,#panelBody .p36-illustrated .spin-ccw{animation:none}}
+/* Shared artwork: existing button IDs/click handlers and keyboard focus stay intact. */
+#closePanel.p36-art-close,#p36Close.p36-art-close,#p37CloseAudio.p36-art-close{position:relative;flex:0 0 48px;display:grid;place-items:center;width:48px;height:48px;min-width:48px;min-height:48px;padding:0;border:0;border-radius:50%;background:none;color:#674530;box-shadow:none;line-height:1}
+.p36-art-close img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;filter:drop-shadow(0 1px 2px #57382155)}
+.p36-art-close img[hidden]{display:none}
+.p36-art-close .p36-close-hover{opacity:0}
+.p36-art-close .p36-close-fallback{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#e9bf92;border:1px solid #a77b55;font-size:25px;font-weight:bold}
+.p36-art-close.has-art .p36-close-fallback{visibility:hidden}
+@media(hover:hover){.p36-art-close.has-hover:hover .p36-close-hover{opacity:1}.p36-art-close.has-hover:hover .p36-close-normal{opacity:0}}
+.p36-art-close.has-hover:active .p36-close-hover{opacity:1}.p36-art-close.has-hover:active .p36-close-normal{opacity:0}
+.p36-art-close:active{transform:scale(.95)}
