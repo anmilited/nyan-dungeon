@@ -8,10 +8,11 @@
  if(d.status==='dead'||d.status==='discarded')return d;
  const n=MODES[d.mode],p=d.player,r=d.run,f=d.floors,plan=d.planned;
  if(!n||!integer(d.level,1,n)||!r||typeof r.runId!=='string'||r.difficulty!==d.mode||!integer(r.bossDeaths,0,1e9)||!integer(r.checkpoint,0,n)||!r.bosses||!r.visited||!p||!integer(p.hp,0,1e6)||!p.inventory||!p.equipment||!p.history||!(f instanceof Map)||!(d.floorSeeds instanceof Map)||!(plan?.base instanceof Map)||!(plan.selected instanceof Map)||plan.base.size!==n||d.floorSeeds.size!==n||!f.has(d.level)||!d.roam)throw Error('冒険データが不正です');
- for(const [k,v] of Object.entries(p.inventory))if(!k||!integer(v,1,1e9))throw Error('所持品が不正です');
+ for(const [k,v] of Object.entries(p.inventory))if(!k||!integer(v,1,1e9)||root.NyanItems&&!root.NyanItems.ITEMS[k])throw Error('所持品が不正です');for(const [slot,id] of Object.entries(p.equipment))if(id!==null&&(!p.inventory[id]||root.NyanItems&&root.NyanItems.ITEMS[id]?.type!==slot))throw Error('装備が不正です');if(root.NyanItems&&p.hp>root.NyanItems.stats(p).maxHp)throw Error('HPが不正です');if(!integer(r.seed,0,4294967295)||!integer(d.roam.steps,0,1e9)||!integer(d.roam.safeUntil,-1,1e9))throw Error('生成状態が不正です');
  for(const [k,v] of f){if(!integer(k,1,n)||v.level!==k||!Array.isArray(v.grid)||!v.grid.every(s=>typeof s==='string'&&/^[#.]+$/.test(s))||!(v.found instanceof Set)||!Array.isArray(v.gates)||!Array.isArray(v.hints)||!Array.isArray(v.traps)||!Array.isArray(v.enemies)||!Array.isArray(v.hiddenRooms))throw Error('階層データが不正です');}
  if(!d.state||!integer(d.state.dir,0,3)||!integer(d.state.x,0,100)||!integer(d.state.z,0,100)||f.get(d.level).grid[d.state.z]?.[d.state.x]!=='.')throw Error('位置が不正です');
  if(d.status==='active'&&p.hp===0&&!d.pendingBattle?.fatal&&d.boss?.terminal?.outcome!=='lost')throw Error('未確定の死亡状態');
+ if(d.pendingStair&&(!integer(d.pendingStair.n,1,n)||typeof d.pendingStair.fromAbove!=='boolean'))throw Error('階層移動状態が不正です');if(d.boss&&(!integer(d.boss.floor,1,n)||d.boss.floor!==d.level||typeof d.boss.mode!=='string'||!integer(d.boss.seed,0,4294967295)||d.boss.terminal&&!['won','lost'].includes(d.boss.terminal.outcome)))throw Error('戦闘状態が不正です');
  if(d.status==='finished'&&!d.victory)throw Error('勝利記録が不正です');
  return d;}
  function create(storage){let held=false,raw=null,gen=0,release=null;
