@@ -16,10 +16,10 @@ function puzzleFor(d){if(!d.puzzle)d.puzzle=P.make(d.type,d.puzzleSeed??d.seed,d
 function cluesFor(f,d){const p=puzzleFor(d),h=f.hints.filter(x=>x.doorId===d.id);return h.flatMap((x,i)=>x.discovered?p.clues.filter((_,j)=>j%h.length===i):[]);}
 function hintText(f,h){const d=f.gates.find(x=>x.id===h.doorId),p=puzzleFor(d),all=f.hints.filter(x=>x.doorId===d.id),i=all.indexOf(h);return {d,clues:p.clues.filter((_,j)=>j%all.length===i)};}
 function clueHTML(c){return c.length?'<ul class="p3-clues">'+c.map(x=>'<li>'+x+'</li>').join('')+'</ul>':'<p class="p3-muted">まだ石板を読んでいないよ。同じ階層を探そう。</p>';}
-function puzzlePanel(f,d,unlock){const p=puzzleFor(d);
+function puzzlePanel(f,d,unlock,save=()=>{}){const p=puzzleFor(d);
  let message='';
  function render(){
- const s=d.puzzleState,t=d.type;
+ save();const s=d.puzzleState,t=d.type;
  let html='<div class="p3-banner">'+art(t==='statue'?'statue':t==='crystal'?'crystal_blue':t==='weight'?'crate':t==='gear'?'gear':'tablet')+'<div><strong>'+tier[d.tier]+'・'+E.NAMES[t]+'</strong><small>'+d.id+' / ヒント '+f.hints.filter(x=>x.doorId===d.id&&x.discovered).length+' / '+f.hints.filter(x=>x.doorId===d.id).length+'</small></div></div>';
  html+='<details class="p3-hints" open><summary>発見したヒント</summary>'+clueHTML(cluesFor(f,d))+'</details>';
  if(t==='emblem'||t==='statue'){
