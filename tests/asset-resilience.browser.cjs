@@ -33,5 +33,19 @@ try{
  const before=await p.evaluate(()=>window.nyanDebug.getState());assert(before.assetMissing.length>0);assert(before.hp>0&&!before.dead);
  await p.keyboard.press('d');await p.waitForTimeout(450);const after=await p.evaluate(()=>window.nyanDebug.getState());assert.notEqual(after.dir,before.dir);assert.equal(after.hp,before.hp);assert.equal(after.level,before.level);
  console.log('PASS exploration without images, rotation and state preservation');await p.close();
+ // Test integrated start, not only the standalone debug mode.
+ const battlePage=await browser.newPage({viewport:{width:1280,height:720}});
+ await battlePage.goto(url+'/index.html');
+ for(const mode of ['easy','normal','hard','demon','hard_slime','hard_golem','demon_slime','demon_golem','demon_dragon']){
+  await battlePage.evaluate(m=>{document.querySelector('#qaBoss')?.remove();window.qaStarts=0;window.qaReady=false;const player=window.NyanItems.newPlayer();window.NyanBossHost={claim:()=>({mode:m,player,seed:123,runId:'qa',bossDeaths:0}),ready:()=>{window.qaReady=true;return true;},started:()=>{window.qaStarts++;return window.qaStarts===1;},finish:()=>true,leave:()=>true};const f=document.createElement('iframe');f.id='qaBoss';f.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:999999';f.src='boss-debug.html?integrated=qa';document.body.append(f);},mode);
+  await battlePage.waitForFunction(()=>window.qaReady);
+  const frame=battlePage.frameLocator('#qaBoss');
+  await frame.locator('#speed').evaluate(el=>{el.step='50';el.value='2182';});
+  assert.equal(await frame.locator('#form').evaluate(el=>el.checkValidity()),false);
+  await frame.locator('#start').click();await battlePage.waitForFunction(()=>window.qaStarts===1);
+  await frame.locator('#config').waitFor({state:'hidden'});await frame.locator('#pads button:not([disabled])').first().waitFor({state:'visible',timeout:15000});
+  console.log('PASS integrated start despite hidden stepMismatch',mode);
+ }
+ await battlePage.close();
  const comparison=[];for(const viewport of [{width:1280,height:720},{width:390,height:844},{width:844,height:390}])for(const prediction of ['off','on']){const q=await browser.newPage({viewport});await q.addInitScript(()=>{let seed=123456;Object.defineProperty(crypto,'getRandomValues',{value:a=>{for(let i=0;i<a.length;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;a[i]=seed;}return a;}});});await q.route('**/assets/**',async route=>{await new Promise(r=>setTimeout(r,80));return route.continue();});await q.goto(url+'/index.html?prediction='+prediction);await q.locator('#startAdventure').click();await q.waitForFunction(()=>!!window.nyanDebug&&document.getElementById('loading').hidden,{},{timeout:65000});for(const key of ['d','a','d','a']){await q.keyboard.press(key);await q.waitForTimeout(420);}const data=await q.evaluate(()=>({game:window.nyanDebug.getState(),grid:window.nyanDebug.grid,pred:window.nyanDebug.assetPrediction(),transfer:performance.getEntriesByType('resource').reduce((n,e)=>n+e.transferSize,0)}));comparison.push({viewport,prediction,...data});await q.close();}for(let i=0;i<comparison.length;i+=2){const a=comparison[i],b=comparison[i+1];for(const k of ['x','z','dir','level','hp','bossDeaths','checkpoint','visited','roamSteps'])assert.equal(a.game[k],b.game[k],k);assert.deepEqual(a.grid,b.grid);assert.equal(a.pred.enabled,false);assert.equal(b.pred.enabled,true);}console.log('PREDICTION ON/OFF',JSON.stringify(comparison));
 }finally{await browser.close();server.close();}})().catch(e=>{console.error(e);server.close();process.exitCode=1;});
