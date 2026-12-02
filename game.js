@@ -12,7 +12,9 @@ let level=1;
 const MB=window.NyanMidBoss;MB.init(run);const floorSeeds=new Map([...planned.base.keys()].map(n=>[n,seed]));
 function floorAt(n){if(!floors.has(n)){const fs=floorSeeds.get(n),f=H38.attach(V.populate(planned.base.get(n),fs,mode),planned.selected.get(n),fs,V);AD.place(f,mode,config.floors,maze);if(MB.mid(mode,n))MB.validate(f,maze);floors.set(n,f);}return floors.get(n);}
 function activeBoss(){return MB.bossKey(run,mode,level,config.floors);}
- function prefetchBoss(){const bk=activeBoss();if(!bk)return;const p=[window.NyanBossConfig.art(bk,'idle'),'assets/phase41/hero/idle.webp?v=41-refine2',...['attack','guard','special','item','heal'].map(k=>'assets/phase41/ui/note_'+k+'.webp?v=41-refine2')];void window.NyanAssets.group(p,{priority:0,prefetch:true});}
+ let prediction=null;function prefetchBoss(){prediction?.event('floor');}
+ function predictionSnapshot(){const events=[];for(const d of floor.gates){if(!d.discovered)continue;events.push({kind:d.unlocked?'chest':'puzzle',x:d.unlocked?d.x:d.approach.x,z:d.unlocked?d.z:d.approach.z});}for(const h of floor.hints)if(found.has(h.x+','+h.z))events.push({kind:'puzzle',x:h.x,z:h.z});if(floor.merchant&&found.has(floor.merchant.x+','+floor.merchant.z))events.push({kind:'merchant',x:floor.merchant.x,z:floor.merchant.z});if(found.has(floor.exit.x+','+floor.exit.z))events.push({kind:'stairs',x:floor.exit.x,z:floor.exit.z});
+ return {level,x:state.x,z:state.z,dir:state.dir,grid:GRID,known:[...found],blocked:floor.gates.filter(d=>!d.unlocked).map(d=>d.x+','+d.z),events,boss:window.NyanPredictive.nextBoss(mode,level,config.floors,MB.TABLE,run.bosses),paused:!!(bossSession||bossCompleted||battle||switching||player.dead),hidden:document.hidden,offline:navigator.onLine===false,slow:!!navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType)};}
 let floor=floorAt(level),GRID=floor.grid,spawn={...floor.entry};
 const S=2.85,H=2.95,dirs=maze.DIRS;
 const open=(x,z)=>GRID[z]?.[x]==='.';
@@ -158,7 +160,7 @@ function reveal(){
  for(let i=1;i<=2;i++){let x=state.x+dx*i,z=state.z+dz*i;if(!open(x,z))break;const d=lockedAt(x,z);if(d){d.discovered=true;break;}found.add(key(x,z));}
  for(const d of floor.gates)if(same(state,d.approach)||found.has(key(d.x,d.z)))d.discovered=true;
  for(const t of floor.traps)if(['pit','spikes','teleport','back'].includes(t.type)&&found.has(key(t.x,t.z)))t.discovered=true;
- updateFloorUI();drawMap($('map'));if($('largeMap'))drawMap($('largeMap'));
+ updateFloorUI();drawMap($('map'));if($('largeMap'))drawMap($('largeMap'));prediction?.event('reveal');
 }
 function drawMap(c){
  const ctx=c.getContext('2d'),w=c.width,h=c.height,big=c.id==='largeMap',n=big?mapLevel:level,f=floors.get(n);if(!f)return;
@@ -212,7 +214,7 @@ function stairSample(elapsed){
 function changeFloor(n,fromAbove,landing=null){
  if(player.dead||switching||motion||n<1||n>config.floors)return false;
  if(n>level&&MB.pending(run,mode,level)){notify('中ボスを倒すまで下の階には進めないよ！');return false;}
- switching=true;stopHeld();A37?.se('stairs');$('floorAction').disabled=true;
+ switching=true;prediction?.event('floor');stopHeld();A37?.se('stairs');$('floorAction').disabled=true;
  const curtain=$('floorFade');curtain.style.opacity='0';curtain.classList.add('active');
  stairTravel={n,fromAbove,landing,last:performance.now(),elapsed:0,blackElapsed:0,reduced:matchMedia('(prefers-reduced-motion: reduce)').matches,phase:'steps'};
  return true;
@@ -310,7 +312,7 @@ $('victory43').addEventListener('cancel',e=>e.preventDefault());
 
 function bossPreparation(){
  if(player.dead||bossSession||bossCompleted||battle||switching||motion||!activeBoss()||!same(state,floor.exit))return;
- stopHeld();const bk=activeBoss(),b=BC.get(bk),dialog=$('panel'),body=$('panelBody'),s=I.stats(player),remaining=Number.isFinite(b.limit)?MB.remaining(run,level,b.limit):'無制限';
+ prediction?.event('boss-preparation');stopHeld();const bk=activeBoss(),b=BC.get(bk),dialog=$('panel'),body=$('panelBody'),s=I.stats(player),remaining=Number.isFinite(b.limit)?MB.remaining(run,level,b.limit):'無制限';
  $('panelTitle').textContent=MB.mid(mode,level)?'中ボス戦 準備':'ボス戦 最終準備';
  body.replaceChildren();
  const intro=document.createElement('section');intro.className='boss42-intro';const im=document.createElement('img');im.alt=b.name;assets.bind(im,BC.art(bk,'idle'),{label:b.name});const title=document.createElement('h3');title.textContent=b.name;const line=document.createElement('p');line.textContent=b.line;intro.append(im,title,line);body.append(intro);
@@ -324,7 +326,7 @@ function launchBoss(){
  if(bossSession||bossCompleted||player.dead||!activeBoss()||!same(state,floor.exit)||MB.remaining(run,level,BC.get(activeBoss()).limit)===0)return;
  stopHeld();if($('panel').open)$('panel').close();A37?.end();
  const token=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
- bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=441-3&integrated='+encodeURIComponent(token);bossFrame=f;document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
+ bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=442-1&integrated='+encodeURIComponent(token);bossFrame=f;prediction?.event('boss-enter');document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
 }
 function validBoss(w,t){return bossSession&&bossFrame&&bossFrame.contentWindow===w&&bossSession.token===t;}
 function resolveBoss(outcome){
@@ -342,7 +344,7 @@ function restoreCheckpoint(){
  level=n;floor=floorAt(n);GRID=floor.grid;spawn={...floor.entry};found=floor.found;state={...spawn};pose={x:state.x*S,z:state.z*S,yaw:state.dir*Math.PI/2};
  motion=null;stairTravel=null;switching=false;mapLevel=n;mapZoom=1;mapX=mapY=0;fxUntil=0;shakeUntil=0;alertUntil=0;collapse=null;
  clearTimeout(lootTimer);clearTimeout(fxTimer);$('lootToast').hidden=true;$('p3Fx').className='';$('p3Fx').innerHTML='';$('p38Collapse').className='p38-collapse';$('floorFade').classList.remove('active');$('floorFade').style.opacity='0';$('floorAction').disabled=false;
- const revived=AD.reviveRun(floors,level,state,run);V.rest(floor,roam);rebuild();return revived;
+ const revived=AD.reviveRun(floors,level,state,run);V.rest(floor,roam);rebuild();prediction?.event('checkpoint');return revived;
  }
  function midVictory(result,bk){
  const dialog=$('panel'),body=$('panelBody');$('panelTitle').textContent='中ボス討伐成功！';body.replaceChildren();
@@ -355,7 +357,7 @@ function restoreCheckpoint(){
  const s=bossSession;if(!s)return;const result=s.terminal;clearTimeout(s.watchdog);bossSession=null;const f=bossFrame;bossFrame=null;if(f)f.remove();
  if(result?.wipe){death('ボス戦で3回敗北した。冒険の記録は失われた。');return;}
  if(result?.outcome==='lost'){player.dead=false;player.hp=I.stats(player).maxHp;if(result.checkpoint)result.revived=restoreCheckpoint();}
- if(result?.mid)rebuild();
+ if(result?.mid)rebuild();prediction?.event(result?.outcome||'boss-return');
  try{const a=JSON.parse(localStorage.getItem('nyan-dungeon-audio-v1'));if(a)A37?.set(a);}catch{}updateHP();reveal();if(!result||result.outcome==='lost'||result.mid)A37?.bgm('explore');
  if(!result){bossPreparation();return;}
  if(result.outcome==='won'){if(result.mid)midVictory(result,s.mode);else showVictory(result);return;}
@@ -405,7 +407,7 @@ function interact(){if(bossSession||bossCompleted)return;
  const ids=I.openChest(player,d);if(!ids)return;A37?.se(d.rarity==='normal'?'chest':'rare_chest');rebuild();reveal();U.reward(d,ids);
 }
 function death(reason='罠によって体力を失った。'){
- if(!$('p3Dead').hidden)return;
+ if(!$('p3Dead').hidden)return;prediction?.dispose();
  stopHeld();if($('panel').open)$('panel').close();
  A37?.end();A37?.se('defeat');deathReason=reason;run.abandoned=true;run.visited={};collapse=null;$('p38Collapse').className='p38-collapse';planned.base.clear();planned.selected.clear();player.history={consumables:0,equipped:[],mimics:[],unlocked:[]};V.wipe(player);for(const f of floors.values())f.found.clear();floors.clear();
  // Terminal run: no further interaction, no persistence changes. Preserve backdrop until restart.
@@ -437,7 +439,7 @@ function renderBattle(b,phase,label,damage){
  if(phase==='attack'){shakeUntil=performance.now()+170;alertUntil=performance.now()+380;}
 }
 function beginBattle(b){
- stopHeld();A37?.bgm('battle',{restart:true});A37?.se('ambush');battle=b;b.last=performance.now();b.elapsed=0;b.index=0;b.phases=battlePhases(b);
+ stopHeld();A37?.bgm('battle',{restart:true});A37?.se('ambush');battle=b;prediction?.event('battle');b.last=performance.now();b.elapsed=0;b.index=0;b.phases=battlePhases(b);
  $('p35Battle').hidden=false;$('floorAction').disabled=true;
  renderBattle(b,'ambush',b.type==='mimic'?'ミミックだ！！':b.name+'の奇襲！','');
  updateHP();
@@ -493,7 +495,7 @@ function onEnter(){
  if(n!==null&&n>=1&&n<=config.floors){if(n>level&&MB.pending(run,mode,level)){notify('中ボスの封印が落下を止めた！');return;}changeFloor(n,t.type==='pit',landingFor(n,t));}
 }
 function resize(){let scale=Math.min(devicePixelRatio||1,1.5,1500/Math.max(canvas.clientWidth,canvas.clientHeight));let w=Math.max(1,Math.round(canvas.clientWidth*scale)),h=Math.max(1,Math.round(canvas.clientHeight*scale));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}}
-function frame(t){if(bossSession||bossCompleted){requestAnimationFrame(frame);return;}resize();tickCollapse(t);tickBattle(t);const stair=tickStairs(t);let walk=stair.walk,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){const walked=motion.walk;state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();A37?.se(walked?'step':'turn',{quiet:!walked});if(walked)onEnter();if(same(state,floor.exit)||AD.same(state,floor.merchant)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle+stair.y+(bob&&t<shakeUntil?Math.sin(t*.12)*.035:0);
+function frame(t){prediction?.frame(t);if(bossSession||bossCompleted){requestAnimationFrame(frame);return;}resize();tickCollapse(t);tickBattle(t);const stair=tickStairs(t);let walk=stair.walk,sway=0;if(motion){let p=Math.min(1,(t-motion.start)/motion.duration),smooth=p*p*(3-2*p);for(let k of ['x','z','yaw'])pose[k]=motion.from[k]+(motion.to[k]-motion.from[k])*smooth;if(motion.walk){walk=Math.sin(p*Math.PI*2)*Math.sin(p*Math.PI);sway=Math.sin(p*Math.PI)*Math.sin(p*Math.PI*2);}if(p===1){const walked=motion.walk;state=motion.next;pose.yaw=state.dir*Math.PI/2;motion=null;reveal();prediction?.event(walked?'move':'turn');A37?.se(walked?'step':'turn',{quiet:!walked});if(walked)onEnter();if(same(state,floor.exit)||AD.same(state,floor.merchant)||(level>1&&same(state,floor.entry)))stopHeld();}}let idle=bob?Math.sin(t*.0018)*.003:0;let camY=1.26+(bob?walk*.022:0)+idle+stair.y+(bob&&t<shakeUntil?Math.sin(t*.12)*.035:0);
  $('ears').style.transform=`translate(-50%,${bob?Math.abs(walk)*9+Math.sin(t*.002)*1.1:0}px) rotate(${bob?sway*1.5:0}deg)`;$('ears').classList.toggle('alert',t<alertUntil);
  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.uniform3f(loc.eye,pose.x,camY,pose.z);gl.uniform1f(loc.yaw,pose.yaw);gl.uniform1f(loc.pitch,.085+(bob?walk*.004:0)+stair.pitch);let aspect=canvas.width/canvas.height;gl.uniform1f(loc.aspect,aspect);gl.uniform1f(loc.tanfov,Math.tan((aspect<1?72:65)*Math.PI/360));
  let nearest=lamps.slice().sort((a,b)=>(a.x-pose.x)**2+(a.z-pose.z)**2-((b.x-pose.x)**2+(b.z-pose.z)**2)).slice(0,16);let ls=new Float32Array(64),cs=new Float32Array(48);nearest.forEach((l,i)=>{ls.set([l.x,l.y,l.z,l.intensity],i*4);cs.set(l.col,i*3);});gl.uniform4fv(loc['lights[0]'],ls);gl.uniform3fv(loc['colors[0]'],cs);
@@ -503,8 +505,8 @@ function frame(t){if(bossSession||bossCompleted){requestAnimationFrame(frame);re
 // Phase 4: genuine boss victory awards the existing permanent medals.
 function victorySnapshot(bossWon=false){for(let n=1;n<=config.floors;n++)floorAt(n);return A.snapshot(run,player,floors,config.floors,I.stats(player).maxHp,bossWon);}
 // Small read-only debug surface for automated smoke tests.
-window.nyanDebug={getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle||!!bossSession,bossDeaths:run.bossDeaths,checkpoint:run.checkpoint,bosses:JSON.parse(JSON.stringify(run.bosses)),bossCompleted,deathReason,roamSteps:roam.steps,floorSteps:floor.roamTurn,encounterCooldown:Math.max(0,roam.safeUntil-roam.steps),floorEncounters:floor.encounters,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
+window.nyanDebug={assetPrediction:()=>prediction?.inspect(),setAssetPrediction:v=>prediction?.setEnabled(v),getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle||!!bossSession,bossDeaths:run.bossDeaths,checkpoint:run.checkpoint,bosses:JSON.parse(JSON.stringify(run.bosses)),bossCompleted,deathReason,roamSteps:roam.steps,floorSteps:floor.roamTurn,encounterCooldown:Math.max(0,roam.safeUntil-roam.steps),floorEncounters:floor.encounters,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
 // Debug only: no buttons, no network or persistent effects; opt in via query string.
 if(window.nyanProgressDebugMode)window.nyanSurvivalDebug={secretLocations:()=>[...planned.selected].map(([n,p])=>({level:n,approach:{...p.approach},entry:{x:p.x,z:p.z},dir:p.dir,discovered:!!floors.get(n)?.hiddenRooms?.[0]?.discovered,opened:!!floors.get(n)?.hiddenRooms?.[0]?.opened})),runSnapshot:()=>victorySnapshot(false),setHPPercent(v){if(player.dead||battle||switching||motion||$('panel').open)return false;const percent=Number(v),max=I.stats(player).maxHp;player.hp=Math.max(1,Math.min(max,percent>=50?Math.ceil(max*percent/100):Math.floor(max*percent/100)));if(!Number.isFinite(player.hp))player.hp=I.stats(player).maxHp;updateHP();return player.hp;},forceNextMimic(){if(player.dead||battle)return false;debugMimic=true;return true;},forceEnemy(type='slime'){if(player.dead||battle||switching||motion||$('panel').open||(collapse||performance.now()<fxUntil)||!V.TYPES.includes(type))return false;return triggerEnemy({id:'debug',type});}};
-A37?.bgm('explore');reveal();prefetchBoss();void assets.group(['light_source','light_receiver','mirror_slash','mirror_backslash','light_rock','gear_start','gear_goal','gear_piece','gear_axle'].map(n=>'assets/phase36/puzzles/'+n+'.png'),{priority:0,prefetch:true});loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
+prediction=window.NyanPredictive.create({assets,read:predictionSnapshot,manifest:window.NyanPredictive.manifest(BC),enabled:new URLSearchParams(location.search).get('prediction')!=='off'});document.addEventListener('visibilitychange',()=>prediction.event(document.hidden?'hidden':'visible'));addEventListener('offline',()=>prediction.event('offline'));addEventListener('online',()=>prediction.event('online'));addEventListener('pagehide',()=>prediction.dispose(),{once:true});A37?.bgm('explore');reveal();prefetchBoss();void assets.group(['light_source','light_receiver','mirror_slash','mirror_backslash','light_rock','gear_start','gear_goal','gear_piece','gear_axle'].map(n=>'assets/phase36/puzzles/'+n+'.png'),{priority:0,prefetch:true});loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
 })().catch(err=>{console.error(err);document.getElementById('loading').textContent='探索画面を読み込めませんでした: '+err.message;});
