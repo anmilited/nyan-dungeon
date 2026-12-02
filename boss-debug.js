@@ -1,9 +1,9 @@
 'use strict';
 (()=>{
- const $=id=>document.getElementById(id),I=window.NyanItems,E=window.NyanBossEngine,base='assets/phase41/',kinds=['attack','guard','special','item','heal'],poses={boss:['idle','windup','slam','magic','hurt','berserk','defeat'],hero:['idle','attack','guard','hurt','heal','special','victory','defeat']};
+ const $=id=>document.getElementById(id),I=window.NyanItems,E=window.NyanBossEngine,base='assets/phase41/',kinds=window.NyanPredictive.kinds,poses={boss:['idle','windup','slam','magic','hurt','berserk','defeat'],hero:window.NyanPredictive.hero};
  const BC=window.NyanBossConfig,token=new URLSearchParams(location.search).get('integrated'),host=token&&window.parent!==window?window.parent.NyanBossHost:null,session=host?.claim(window,token)||null,integrated=!!token;let activeMode=session?.mode||'easy',bossReady=false,bossLoad=0,bossMissing=[];
  if(integrated&&!session){document.getElementById('loadState').textContent='冒険との接続が無効です。探索画面へ戻ってください。';document.getElementById('config').showModal();return;}
- const assets=window.NyanAssets,rawArt=(dir,name)=>dir==='boss'?BC.art(activeMode,name):base+dir+'/'+name+'.webp?v=41-refine2',art=(dir,name)=>assets.resolve(rawArt(dir,name)), itemIds=['herb','hp_small','hp_large','full_heal'],labels={attack:'攻撃',guard:'防御',special:'必殺',item:'薬瓶',heal:'回復'};
+ const assets=window.NyanAssets,rawArt=(dir,name)=>dir==='boss'?BC.art(activeMode,name):window.NyanPredictive.art(dir,name),art=(dir,name)=>assets.resolve(rawArt(dir,name)), itemIds=['herb','hp_small','hp_large','full_heal'],labels={attack:'攻撃',guard:'防御',special:'必殺',item:'薬瓶',heal:'回復'};
  let engine=null,loaded=false,bossUntil=0,heroUntil=0,bossPose='idle',heroPose='idle',judgedUntil=0,lastBoss='',lastHero='',lastBarCount=0,notes=new Map();
  const music=window.NyanOverdriveMusic.create(window),se=new Map();let transition=null;
  // Until the new berserker soundtrack is delivered, keep the OVERDRIVE transport running across awakening.
@@ -66,10 +66,10 @@
  const n=document.createElement('div');n.className='impact-lane lane-'+i;$('notes').append(n);laneNotes.push(n);
  const z=document.createElement('i');z.className='hit-zone';z.style.setProperty('--lane-color',colors[i]);z.style.left=(i*25)+'%';const zw=document.createElement('div');zw.className='impact-lane lane-'+i;zw.append(z);$('zones').append(zw);
  const hw=document.createElement('div');hw.className='impact-lane lane-'+i;const line=document.createElement('i');line.className='impact-hit-segment';line.style.left=(i*25)+'%';hw.append(line);$('hitline').append(hw);}
- const pads=['attack','guard','special','heal'];for(let i=0;i<4;i++){const b=document.createElement('button');b.dataset.lane=i;b.setAttribute('aria-label',labels[pads[i]]);b.innerHTML=`<span class="impact-pad-visual"><img src="${art('ui','pad_'+pads[i])}" alt=""><kbd>${'DFJK'[i]}</kbd></span>`;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);engine?.down(i,'p'+e.pointerId,performance.now());});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>engine?.up('p'+e.pointerId));b.addEventListener('click',e=>{if(e.detail===0){engine?.down(i,'a'+i,performance.now());engine?.up('a'+i);}});$('pads').append(b);}
+ const pads=window.NyanPredictive.pads;for(let i=0;i<4;i++){const b=document.createElement('button');b.dataset.lane=i;b.setAttribute('aria-label',labels[pads[i]]);b.innerHTML=`<span class="impact-pad-visual"><img src="${art('ui','pad_'+pads[i])}" alt=""><kbd>${'DFJK'[i]}</kbd></span>`;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);engine?.down(i,'p'+e.pointerId,performance.now());});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,e=>engine?.up('p'+e.pointerId));b.addEventListener('click',e=>{if(e.detail===0){engine?.down(i,'a'+i,performance.now());engine?.up('a'+i);}});$('pads').append(b);}
  for(const id of itemIds){const d=document.createElement('div');d.title=I.ITEMS[id].name;d.innerHTML=`<img src="${I.ITEMS[id].image}" alt="${I.ITEMS[id].name}"><b id="qty-${id}">0</b>`;$('items').append(d);}
  // Presentation only: fixed-size pools, no gameplay timing in this layer.
- const fxNames=['slash','impact','paw','guard','hurt','heal','fire','ice','lightning','holy','dark','boss_paw','circle','berserk','defeat'];
+ const fxNames=window.NyanPredictive.fx;
  const fxPool=Array.from({length:12},()=>{const el=document.createElement('img');el.className='combat-fx';el.alt='';el.hidden=true;$('effects').append(el);return {el,until:0};});
  const popPool=Array.from({length:20},()=>{const el=document.createElement('b');el.className='float-pop';el.hidden=true;$('popLayer').append(el);return {el,until:0};});
  const rings=Array.from({length:8},()=>{const el=document.createElement('i');el.className='tap-ring';el.hidden=true;$('popLayer').append(el);return {el,until:0};});
