@@ -1,0 +1,11 @@
+{
+  "tracks": [
+    "overdrive_01.mp3",
+    "overdrive_02.mp3",
+    "overdrive_03.mp3"
+  ],
+  "crossfadeSeconds": 4,
+  "loop": true,
+  "shuffle": false,
+  "berserkTransitionSeconds": 0.5
+}
