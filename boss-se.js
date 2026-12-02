@@ -12,8 +12,8 @@
   if(e.type!=='judgment')return null;
   if(e.grade==='miss')return e.kind==='guard'?null:'miss';
   if(!['perfect','good'].includes(e.grade))return null;
-  if(e.kind==='attack')return e.grade==='perfect'?'perfect':'attack';
-  if(e.kind==='special')return 'special';
+  if(e.kind==='attack')return e.reaction==='guard'?'guard':e.reaction==='dodge'?null:e.grade==='perfect'?'perfect':'attack';
+  if(e.kind==='special')return e.specialFired||e.preview?'special':null;
   if(e.kind==='heal')return 'heal';
   return null;
  }

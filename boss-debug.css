@@ -44,3 +44,6 @@
 #pads .impact-pad-visual{position:relative;display:flex;width:100%;align-items:center;justify-content:center;pointer-events:none;transform-origin:center}
 #boss,#hero{will-change:transform;transform-origin:50% 100%}
 @media(prefers-reduced-motion:reduce){#boss,#hero{will-change:auto}}
+
+/* Phase 4.2: integrated mode hides tuning controls, not the approved renderer. */
+.integrated #fields,.integrated #statPreview,.integrated #config>details:not(:has(#audioStatus)),.integrated .debugOnly,.integrated #closeConfig,.integrated #audio-crossfade,.integrated #se-pitch{display:none}.integrated #config>details:has(#audioStatus) label:has(#audio-crossfade),.integrated #config>details:has(#audioStatus) label:has(#se-pitch){display:none}.integrated #config{max-width:520px}.integrated #exitBoss{margin-top:12px}#bossName{font-size:inherit}#battle[data-boss="slime_king"] #boss{object-position:center bottom}#battle[data-boss="golem"] #boss{object-position:center bottom}#battle[data-boss="crystal_dragon"] #boss{object-position:center bottom}
