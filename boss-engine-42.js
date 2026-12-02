@@ -12,7 +12,7 @@
   for(const id of POTIONS)p.inventory[id]=Math.floor(num(options.items?.[id]??p.inventory[id]??0,0,0,99));
   }
   const stats=I.stats(p),maxBoss=Math.round(num(options.bossMax??m.bars*m.barHP,m.bars*m.barHP,m.bars,999999)),perfect=num(options.perfect??80,80,10,150),good=Math.max(perfect,num(options.good??150,150,perfect,300));
-  const cfg={mode,bars:m.bars,maxBoss,perfect,good,chord:50,speed:num(options.speed??m.speed,m.speed,600,3500),density:num(options.density??m.density,m.density,.25,3),conflict:num(options.conflict??m.conflict,m.conflict,0,1),berserkThreshold:num(options.berserkThreshold??.5,.5,0,1),rain:num(options.rain??m.rain,m.rain,1,4),rainSpeed:num(options.rainSpeed??1.25,1.25,1,2),rainConflict:num(options.rainConflict??.35,.35,0,1),seed:Number(options.seed??1)>>>0};
+  const cfg={mode,bars:m.bars,maxBoss,perfect,good,chord:50,speed:num(options.speed??m.speed,m.speed,600,3500),density:num(options.density??m.density,m.density,.25,3),conflict:num(options.conflict??m.conflict,m.conflict,0,1),berserkThreshold:num(options.berserkThreshold??1,1,0,1),rain:num(options.rain??m.rain,m.rain,1,4),rainSpeed:num(options.rainSpeed??1.25,1.25,1,2),rainConflict:num(options.rainConflict??.35,.35,0,1),seed:Number(options.seed??1)>>>0};
   p.hp=Math.round(num(options.player?p.hp:options.hp??stats.maxHp,stats.maxHp,1,stats.maxHp));
   const random=rng(cfg.seed),defenseRandom=typeof options.reactionRandom==='function'?options.reactionRandom:rng(cfg.seed^0x7b21a9d3),notes=[],log=[],held=new Map(),pending=[];let serial=0,next=cfg.speed+500,time=0,anchor=0,phase='ready',bossHP=Math.round(num(options.bossHP??maxBoss,maxBoss,1,maxBoss)),gauge=num(options.gauge??0,0,0,100),combo=0,forced=false,raging=false,guardGap=0,healGap=0,choiceToken=0;
   let listener=()=>{};

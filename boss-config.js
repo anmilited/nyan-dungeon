@@ -9,6 +9,6 @@
  const get=m=>BOSSES[m]||BOSSES.easy;
  const poses=m=>get(m).guard?[...BASIC,'guard','dodge']:BASIC.slice();
  const art=(m,p)=>m==='demon'&&BASIC.includes(p)?'assets/phase41/boss/'+p+'.webp?v=41-refine2':'assets/phase42/'+get(m).id+'/'+p+'.webp?v=42-1';
- const options=m=>{const b=get(m);return {mode:m,bossMax:b.bars*b.barHP,speed:b.speed,density:b.density,conflict:b.conflict,berserkThreshold:.5,rain:b.rain,rainSpeed:1.25,rainConflict:.35,perfect:80,good:150};};
+ const options=m=>{const b=get(m);return {mode:m,bossMax:b.bars*b.barHP,speed:b.speed,density:b.density,conflict:b.conflict,berserkThreshold:1,rain:b.rain,rainSpeed:1.25,rainConflict:.35,perfect:80,good:150};};
  const api={BOSSES,get,poses,art,options};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NyanBossConfig=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
