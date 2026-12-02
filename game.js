@@ -7,7 +7,7 @@ const loading=$('loading');if(!gl){loading.textContent='WebGLを有効にして�
 const maze=window.NyanMaze, mode=Object.hasOwn(maze.MODES,window.nyanDifficulty)?window.nyanDifficulty:'easy', config=maze.MODES[mode];
 const E=window.NyanEvents,P=window.NyanPuzzles,I=window.NyanItems,U=window.NyanPhase3UI,V=window.NyanSurvival,player=I.newPlayer();
 const AD=window.NyanAdventure,H38=window.NyanSecrets,planned=H38.prepare(crypto.getRandomValues(new Uint32Array(1))[0],mode,maze,E,V),seed=planned.seed,floors=new Map(),roam=V.newRoamState(),A=window.NyanProgress,run=A.createRun(seed,mode,Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join(''));
-if(!window.nyanProgressDebugMode&&!A.unlocked(window.nyanProgressStore.data,mode)){loading.textContent='この難易度はまだ解放されていません。';return;}
+if(!A.unlocked(window.nyanProgressStore.data,mode)){loading.textContent='この難易度はまだ解放されていません。';return;}
 let level=1;
 const MB=window.NyanMidBoss;MB.init(run);const floorSeeds=new Map([...planned.base.keys()].map(n=>[n,seed]));
 function floorAt(n){if(!floors.has(n)){const fs=floorSeeds.get(n),f=H38.attach(V.populate(planned.base.get(n),fs,mode),planned.selected.get(n),fs,V);AD.place(f,mode,config.floors,maze);if(MB.mid(mode,n))MB.validate(f,maze);floors.set(n,f);}return floors.get(n);}
@@ -326,7 +326,7 @@ function launchBoss(){
  if(bossSession||bossCompleted||player.dead||!activeBoss()||!same(state,floor.exit)||MB.remaining(run,level,BC.get(activeBoss()).limit)===0)return;
  stopHeld();if($('panel').open)$('panel').close();A37?.end();
  const token=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
- bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=442-4&integrated='+encodeURIComponent(token);bossFrame=f;prediction?.event('boss-enter');document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
+ bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=442-5&integrated='+encodeURIComponent(token);bossFrame=f;prediction?.event('boss-enter');document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
 }
 function validBoss(w,t){return bossSession&&bossFrame&&bossFrame.contentWindow===w&&bossSession.token===t;}
 function resolveBoss(outcome){
@@ -374,7 +374,7 @@ window.NyanBossHost={
  leave(w,t){if(!validBoss(w,t))return false;if(bossSession.started&&!bossSession.terminal)resolveBoss('lost');returnFromBoss();return true;}
 };
 
-let deathReason='',debugMimic=false;
+let deathReason='';
 function updateHP(){const s=I.stats(player),danger=!player.dead&&player.hp*2<s.maxHp;document.querySelector('.hp-label b').textContent=player.hp+' / '+s.maxHp;document.querySelector('.hp-track div').style.width=(100*player.hp/s.maxHp)+'%';$('game').classList.toggle('p35-danger',danger);$('p35Warning').hidden=!danger;}
 function nearEvent(){
  if(AD.same(state,floor.merchant)&&!same(state,floor.exit))return {kind:'merchant',data:floor.merchant};
@@ -402,7 +402,7 @@ function interact(){if(bossSession||bossCompleted)return;
  }
  if(ev.kind==='hint'){ev.data.discovered=true;reveal();U.showHint(floor,ev.data);return;}
  const d=ev.data;if(d.opened){notify('この宝箱はもう開けたよ。');return;}
- if(debugMimic){d.mimic=true;debugMimic=false;}
+
  if(d.mimic){triggerMimic(d);return;}
  const ids=I.openChest(player,d);if(!ids)return;A37?.se(d.rarity==='normal'?'chest':'rare_chest');rebuild();reveal();U.reward(d,ids);
 }
@@ -505,8 +505,7 @@ function frame(t){prediction?.frame(t);if(bossSession||bossCompleted){requestAni
 // Phase 4: genuine boss victory awards the existing permanent medals.
 function victorySnapshot(bossWon=false){for(let n=1;n<=config.floors;n++)floorAt(n);return A.snapshot(run,player,floors,config.floors,I.stats(player).maxHp,bossWon);}
 // Small read-only debug surface for automated smoke tests.
-window.nyanDebug={assetPrediction:()=>prediction?.inspect(),setAssetPrediction:v=>prediction?.setEnabled(v),getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle||!!bossSession,bossDeaths:run.bossDeaths,checkpoint:run.checkpoint,bosses:JSON.parse(JSON.stringify(run.bosses)),bossCompleted,deathReason,roamSteps:roam.steps,floorSteps:floor.roamTurn,encounterCooldown:Math.max(0,roam.safeUntil-roam.steps),floorEncounters:floor.encounters,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),move,reset,get grid(){return GRID.slice();}};
-// Debug only: no buttons, no network or persistent effects; opt in via query string.
-if(window.nyanProgressDebugMode)window.nyanSurvivalDebug={secretLocations:()=>[...planned.selected].map(([n,p])=>({level:n,approach:{...p.approach},entry:{x:p.x,z:p.z},dir:p.dir,discovered:!!floors.get(n)?.hiddenRooms?.[0]?.discovered,opened:!!floors.get(n)?.hiddenRooms?.[0]?.opened})),runSnapshot:()=>victorySnapshot(false),setHPPercent(v){if(player.dead||battle||switching||motion||$('panel').open)return false;const percent=Number(v),max=I.stats(player).maxHp;player.hp=Math.max(1,Math.min(max,percent>=50?Math.ceil(max*percent/100):Math.floor(max*percent/100)));if(!Number.isFinite(player.hp))player.hp=I.stats(player).maxHp;updateHP();return player.hp;},forceNextMimic(){if(player.dead||battle)return false;debugMimic=true;return true;},forceEnemy(type='slime'){if(player.dead||battle||switching||motion||$('panel').open||(collapse||performance.now()<fxUntil)||!V.TYPES.includes(type))return false;return triggerEnemy({id:'debug',type});}};
+if(['on','off'].includes(new URLSearchParams(location.search).get('prediction')))window.nyanDebug={assetPrediction:()=>prediction?.inspect(),setAssetPrediction:v=>prediction?.setEnabled(v),getState:()=>({...state,moving:!!motion,visited:found.size,bob,level,mode,totalFloors:config.floors,switching,hp:player.hp,maxHp:I.stats(player).maxHp,dead:player.dead,combat:!!battle||!!bossSession,bossDeaths:run.bossDeaths,checkpoint:run.checkpoint,bosses:JSON.parse(JSON.stringify(run.bosses)),bossCompleted,deathReason,roamSteps:roam.steps,floorSteps:floor.roamTurn,encounterCooldown:Math.max(0,roam.safeUntil-roam.steps),floorEncounters:floor.encounters,assetMissing:missingArt.slice(),survivalArtLoaded:survivalArt.size,survivalArtMissing:[...survivalArtMissing]}),get grid(){return GRID.slice();}};
+
 prediction=window.NyanPredictive.create({assets,read:predictionSnapshot,manifest:window.NyanPredictive.manifest(BC),enabled:new URLSearchParams(location.search).get('prediction')!=='off'});document.addEventListener('visibilitychange',()=>prediction.event(document.hidden?'hidden':'visible'));addEventListener('offline',()=>prediction.event('offline'));addEventListener('online',()=>prediction.event('online'));addEventListener('pagehide',()=>prediction.event('hidden'));addEventListener('pageshow',()=>prediction.event('visible'));A37?.bgm('explore');reveal();prefetchBoss();void assets.group(['light_source','light_receiver','mirror_slash','mirror_backslash','light_rock','gear_start','gear_goal','gear_piece','gear_axle'].map(n=>'assets/phase36/puzzles/'+n+'.png'),{priority:0,prefetch:true});loading.hidden=true;notify('古のにゃんこ遺跡へようこそ！ '+config.label);requestAnimationFrame(frame);
 })().catch(err=>{console.error(err);document.getElementById('loading').textContent='探索画面を読み込めませんでした: '+err.message;});
