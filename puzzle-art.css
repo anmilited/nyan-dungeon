@@ -28,3 +28,6 @@
 @media(hover:hover){.p36-art-close.has-hover:hover .p36-close-hover{opacity:1}.p36-art-close.has-hover:hover .p36-close-normal{opacity:0}}
 .p36-art-close.has-hover:active .p36-close-hover{opacity:1}.p36-art-close.has-hover:active .p36-close-normal{opacity:0}
 .p36-art-close:active{transform:scale(.95)}
+
+/* Keep six-column boards readable on compact phones. */
+@media(max-width:420px){#panel:has(.p36-illustrated){width:min(96vw,410px);padding:10px}}
