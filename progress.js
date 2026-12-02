@@ -16,7 +16,7 @@
  }
  function unlocked(d,mode){const i=MODES.indexOf(mode);return i===0||i>0&&d.modes[MODES[i-1]].clears>0;}
  function store(storage,test=false){const key=test?TEST_KEY:KEY;let data=fresh(),writable=true;try{data=normalize(JSON.parse(storage.getItem(key)));}catch{writable=false;}
-  return {test,key,get data(){return data;},get writable(){return writable;},save(next){data=normalize(next);try{storage.setItem(key,JSON.stringify(data));writable=true;}catch{writable=false;}return data;}};
+  return {test,key,get data(){return data;},get writable(){return writable;},reload(){try{data=normalize(JSON.parse(storage.getItem(key)));writable=true;}catch{writable=false;}return data;},save(next){const candidate=normalize(next);try{storage.setItem(key,JSON.stringify(candidate));data=candidate;writable=true;}catch{writable=false;}return data;}};
  }
  function createRun(seed,mode,id){return {runId:id,difficulty:mode,seed,bossDeaths:0,visited:{},abandoned:false};}
  function visit(run,level,x,z){if(!run.abandoned){const a=run.visited[level]||(run.visited[level]=new Set());a.add(x+','+z);}}
