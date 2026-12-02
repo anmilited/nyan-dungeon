@@ -111,8 +111,8 @@ const optional=['merchant','door_locked','door_gate','door_magic','door_boss','c
 for(const name of optional)names.add('p3_'+name);
 const assets=window.NyanAssets,assetPath=name=>name==='p3_merchant'?'assets/phase43/merchant.png':name.startsWith('p3_')?'assets/phase3/'+name.slice(3)+'.png':'assets/runtime/'+name+'.png';
  const fallbackTextures=new Set();
- function textureFallback(name){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');if(!x)throw Error('Canvas unavailable');
- if(/^(floor|wall)_/.test(name)){const group=name.split('_')[0];for(const n of names)if(n.startsWith(group+'_')&&assets.image(assetPath(n)))return assets.image(assetPath(n));x.fillStyle=group==='floor'?'#8d8170':'#55516b';x.fillRect(0,0,128,128);x.strokeStyle=group==='floor'?'#51483f':'#aaa0a1';x.lineWidth=3;for(let y=0;y<128;y+=32)for(let i=-32;i<128;i+=64)x.strokeRect(i+(y%64?32:0),y,64,32);return c;}
+ function textureFallback(name,plainOnly=false){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d');if(!x)throw Error('Canvas unavailable');
+ if(/^(floor|wall)_/.test(name)){const group=name.split('_')[0];if(!plainOnly)for(const n of names)if(n.startsWith(group+'_')&&assets.image(assetPath(n)))return assets.image(assetPath(n));x.fillStyle=group==='floor'?'#8d8170':'#55516b';x.fillRect(0,0,128,128);x.strokeStyle=group==='floor'?'#51483f':'#aaa0a1';x.lineWidth=3;for(let y=0;y<128;y+=32)for(let i=-32;i<128;i+=64)x.strokeRect(i+(y%64?32:0),y,64,32);return c;}
  if(name==='arch_large'){x.strokeStyle='#ac9b87';x.lineWidth=13;x.beginPath();x.moveTo(7,128);x.lineTo(7,52);x.quadraticCurveTo(64,-25,121,52);x.lineTo(121,128);x.stroke();return c;}
  const labels={door_wood:'扉',p3_door_locked:'封',p3_door_gate:'封',p3_door_magic:'魔',p3_door_boss:'ボス',p3_merchant:'商店',p3_tablet:'石板',p3_trap_pit:'穴',p3_trap_spikes:'トゲ',p3_trap_teleport:'転移',p3_trap_arrow:'矢',p3_trap_boulder:'岩'};
  const label=labels[name]||(name.includes('chest')?(name.endsWith('_open')?'開封':'宝箱'):null);if(!label)return c;
@@ -123,7 +123,7 @@ const assets=window.NyanAssets,assetPath=name=>name==='p3_merchant'?'assets/phas
  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL texture upload');
  if(textures[name])gl.deleteTexture(textures[name]);textures[name]=t;artImages[name]=img;if(name==='door_wood')doorMapImage=img;
  }catch(e){gl.deleteTexture(t);throw e;}}
- function installTexture(name,img=assets.image(assetPath(name))){if(img)try{registerTexture(name,img);fallbackTextures.delete(name);return;}catch(e){console.warn('[asset GPU]',name,e);}registerTexture(name,textureFallback(name));fallbackTextures.add(name);}
+ function installTexture(name,img=assets.image(assetPath(name))){if(img)try{registerTexture(name,img);fallbackTextures.delete(name);return;}catch(e){console.warn('[asset GPU]',name,e);}try{registerTexture(name,textureFallback(name));}catch{registerTexture(name,textureFallback(name,true));}fallbackTextures.add(name);}
  const acquired=new Map();let texturesInstalled=false;
  const requests=[...names].map(async n=>{await assets.load(assetPath(n),{priority:2});const img=assets.image(assetPath(n));if(!img)return;acquired.set(n,img);if(texturesInstalled){if(fallbackTextures.has(n))try{registerTexture(n,img);fallbackTextures.delete(n);refreshMissing();}catch(e){console.warn('[asset GPU]',n,e);}acquired.delete(n);}});
  let waitTimer;await Promise.race([Promise.all(requests),new Promise(r=>{waitTimer=setTimeout(r,25000);})]);clearTimeout(waitTimer);
@@ -324,7 +324,7 @@ function launchBoss(){
  if(bossSession||bossCompleted||player.dead||!activeBoss()||!same(state,floor.exit)||MB.remaining(run,level,BC.get(activeBoss()).limit)===0)return;
  stopHeld();if($('panel').open)$('panel').close();A37?.end();
  const token=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
- bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=441-2&integrated='+encodeURIComponent(token);bossFrame=f;document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
+ bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=441-3&integrated='+encodeURIComponent(token);bossFrame=f;document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
 }
 function validBoss(w,t){return bossSession&&bossFrame&&bossFrame.contentWindow===w&&bossSession.token===t;}
 function resolveBoss(outcome){
