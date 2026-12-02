@@ -80,6 +80,6 @@ function inventory(player,type,refresh){
  document.querySelectorAll('[data-unequip]').forEach(b=>b.onclick=()=>{if(I.unequip(player,b.dataset.unequip))window.NyanAudio?.se('menu');refresh();inventory(player,type,refresh);});
  document.querySelectorAll('[data-heal]').forEach(b=>b.onclick=()=>{if(I.heal(player,b.dataset.heal))window.NyanAudio?.se('heal');refresh();inventory(player,type,refresh);});
 }
-function reward(d,ids){panel('宝箱を発見！','<div class="p3-reward">'+art('chest_'+d.rarity+'_open')+'<strong>宝箱が開いた！</strong></div>'+ids.map(id=>itemCard(id,1)).join('')+'<button id="p3RewardClose">冒険を続ける</button>');$('p3RewardClose').onclick=()=>$('panel').close();}
+function reward(d,ids){panel(d.secret?'伝説の財宝！':'宝箱を発見！','<div class="p3-reward'+(d.secret?' p38-legend':'')+'">'+art('chest_'+d.rarity+'_open')+'<strong>'+(d.secret?'伝説級装備を獲得！':'宝箱が開いた！')+'</strong></div>'+ids.map(id=>itemCard(id,1)).join('')+'<button id="p3RewardClose">冒険を続ける</button>');$('p3RewardClose').onclick=()=>$('panel').close();}
 root.NyanPhase3UI={puzzleFor,puzzlePanel,showHint,journal,inventory,reward,art,panel,cluesFor};
 })(window);
