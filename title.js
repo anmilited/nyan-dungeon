@@ -21,11 +21,11 @@
   script.onerror=()=>{document.getElementById('loading').textContent='探索画面を読み込めませんでした。ページを再読み込みしてください。';};
   document.body.appendChild(script);
  }
- button.addEventListener('click',()=>{
+ button.addEventListener('click',e=>{
   if(started)return;
   const mode=document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
   if(!window.nyanProgressDebugMode&&!window.NyanProgress.unlocked(window.nyanProgressStore.data,mode))return;
-  started=true;window.nyanDifficulty=mode;window.NyanAudio?.unlock();window.NyanAudio?.se('menu');
+  started=true;window.nyanDifficulty=mode;window.NyanAudio?.unlock(e.isTrusted!==false);window.NyanAudio?.se('menu');
   screen.querySelectorAll('input').forEach(input=>input.disabled=true);
   button.disabled=true;
   screen.classList.add('is-leaving');
