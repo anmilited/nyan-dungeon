@@ -33,3 +33,14 @@
 
 /* OVERDRIVE: dense color with readable outlined judgments behind the fixed lanes. */
 #lightCanvas{mix-blend-mode:normal;opacity:1}#bloomCanvas{opacity:1}#battle.berserk #arena::after,#battle.light-preview #arena::after{box-shadow:inset 0 0 18vmin 6vmin #cb247f99,inset 0 0 5vmin 1vmin #fbc4ff66}#battle.berserk #hitline,#battle.light-preview #hitline{box-shadow:0 0 9px 5px #ffdaff,0 0 25px 12px #dd49f1}#popLayer .float-pop{font-weight:1000;-webkit-text-stroke:1.3px #291027;paint-order:stroke fill;text-shadow:0 2px 0 #291027,0 3px 3px #000,0 0 8px currentColor,0 6px 0 #33132d88,0 10px 0 #33132d44}#phaseBanner.intro{font-size:clamp(30px,8vw,100px);-webkit-text-stroke:1px #76245d;text-shadow:0 4px 0 #3a062a,0 0 15px #ffbaff,0 0 35px #ee1c91}#battle.light-muted #hitline{box-shadow:0 0 8px #f8b1ff}
+
+/* IMPACT: only artwork moves; logical highway and button hitboxes stay fixed. */
+.impact-lane{position:absolute;inset:0;pointer-events:none;transform-origin:0 0}
+.lane-0{transform:var(--imp-lane-0,none)}.lane-1{transform:var(--imp-lane-1,none)}.lane-2{transform:var(--imp-lane-2,none)}.lane-3{transform:var(--imp-lane-3,none)}
+#hitline,#battle.berserk #hitline,#battle.light-preview #hitline,#battle.light-muted #hitline{inset:0;height:auto;transform:none;background:none;box-shadow:none;pointer-events:none}
+.impact-hit-segment{position:absolute;top:100%;width:25%;height:3px;transform:translateY(-50%);background:#fff4e8;box-shadow:0 0 10px 4px #f8b1ff}
+#battle.berserk .impact-hit-segment,#battle.light-preview .impact-hit-segment{box-shadow:0 0 9px 5px #ffdaff,0 0 25px 12px #dd49f1}
+#battle.light-muted .impact-hit-segment{box-shadow:0 0 8px #f8b1ff}
+#pads .impact-pad-visual{position:relative;display:flex;width:100%;align-items:center;justify-content:center;pointer-events:none;transform-origin:center}
+#boss,#hero{will-change:transform;transform-origin:50% 100%}
+@media(prefers-reduced-motion:reduce){#boss,#hero{will-change:auto}}
