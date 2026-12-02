@@ -1,16 +1,39 @@
 'use strict';
-(function assetLoader(root){
- function create({ImageClass=root.Image,timeout=4500,attempts=3,clock=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout}={}){
-  const urls=new Map(),failed=new Set(),inflight=new Map();let serial=0;
-  function attempt(url){return new Promise(resolve=>{let im,t,done=false;const finish=ok=>{if(done)return;done=true;if(t!==undefined)clearTimer(t);if(im){im.onload=im.onerror=null;}resolve(ok);};try{im=new ImageClass();im.onload=()=>finish(im.naturalWidth>0);im.onerror=()=>finish(false);t=setTimer(()=>finish(false),timeout);im.src=url;}catch{finish(false);}});}
-  async function load(path){if(urls.has(path))return null;if(inflight.has(path))return inflight.get(path);
-   const job=(async()=>{for(let n=0;n<attempts;n++){const url=n===0?path:path+(path.includes('?')?'&':'?')+'asset_retry='+clock()+'-'+(++serial);if(await attempt(url)){urls.set(path,url);failed.delete(path);return null;}}failed.add(path);return path;})();
-   inflight.set(path,job);try{return await job;}finally{inflight.delete(path);}
-  }
-  async function group(paths){return (await Promise.all([...new Set(paths)].map(load))).filter(Boolean);}
-  function invalidate(path){urls.delete(path);failed.add(path);}
-  function available(paths){for(const p of paths)if(urls.has(p))return {path:p,url:urls.get(p)};return null;}
-  return {load,group,invalidate,available,failed,resolve:path=>urls.get(path)||path};
+(function service(root){
+ function scheduler(limit){let active=0,low=0,peak=0;const q=[];function pump(){q.sort((a,b)=>b.priority-a.priority);while(active<limit){const i=q.findIndex(v=>v.priority>0||low<1);if(i<0)break;const v=q.splice(i,1)[0];active++;if(!v.priority)low++;peak=Math.max(peak,active);Promise.resolve().then(v.fn).then(v.resolve,v.reject).finally(()=>{active--;if(!v.priority)low--;pump();});}}return {run(fn,priority=1){return new Promise((resolve,reject)=>{q.push({fn,priority,resolve,reject});pump();});},stats:()=>({active,queued:q.length,peak})};}
+ function create({ImageClass=root.Image,timeout=4500,attempts=4,clock=()=>Date.now(),setTimer=setTimeout,clearTimer=clearTimeout,delays=[500,1000,2000],jitter=()=>Math.random()*100,limit=6,maxBytes=96*1024*1024,deadline=25000,normalize=p=>{try{return root.location?new URL(p,root.document?.baseURI||root.location.href).href:p;}catch{return p;}}}={}){
+ const cache=new Map(),failed=new Set(),inflight=new Map(),state=new Map(),queue=scheduler(limit),audioQueue=scheduler(2),audioCache=new WeakMap();let bytes=0,serial=0;
+ const wait=ms=>new Promise(r=>setTimer(r,ms)),key=p=>normalize(p);
+ function remember(k,url,image){const n=Math.max(1,image.naturalWidth||image.width||1)*Math.max(1,image.naturalHeight||image.height||image.naturalWidth||1)*4;const prior=cache.get(k);if(prior)bytes-=prior.bytes;cache.delete(k);cache.set(k,{url,image,bytes:n});bytes+=n;while(bytes>maxBytes&&cache.size>1){const id=cache.keys().next().value;bytes-=cache.get(id).bytes;cache.delete(id);}}
+ function get(p){const k=key(p),v=cache.get(k);if(v){cache.delete(k);cache.set(k,v);}return v;}
+ function retryURL(path){return path+(path.includes('?')?'&':'?')+'asset_retry='+clock()+'-'+(++serial);}
+ function attempt(url){return new Promise(resolve=>{let im,t,done=false;const finish=(ok,reason)=>{if(done)return;done=true;if(t!==undefined)clearTimer(t);if(im){im.onload=im.onerror=null;if(!ok&&reason==='timeout')try{im.removeAttribute?.('src');}catch{}}resolve({image:ok?im:null,reason});};try{im=new ImageClass();im.onload=()=>{if(!im.naturalWidth){finish(false,'empty');return;}if(typeof im.decode==='function')Promise.resolve(im.decode()).then(()=>finish(true,''),()=>finish(false,'decode'));else finish(true,'');};im.onerror=()=>finish(false,'network');t=setTimer(()=>finish(false,'timeout'),timeout);im.src=url;}catch{finish(false,'exception');}});}
+ async function load(path,{priority=1,prefetch=false}={}){const k=key(path);if(get(path))return null;if(inflight.has(k))return inflight.get(k);const started=clock(),record={status:'loading',attempts:0,priority,lastError:''};state.set(k,record);
+ const job=(async()=>{for(let n=0;n<(prefetch?1:attempts);n++){if(n)await wait((delays[n-1]||0)+jitter());if(clock()-started>=deadline)break;const url=n===0?k:retryURL(k);const result=await queue.run(()=>clock()-started>=deadline?{image:null,reason:'deadline'}:attempt(url),priority);record.attempts++;if(result.image){remember(k,url,result.image);failed.delete(k);record.status='ready';record.lastError='';return null;}record.lastError=result.reason;}failed.add(k);record.status='failed';root.console?.warn?.('[asset]',k,record.lastError);return path;})();inflight.set(k,job);try{return await job;}finally{inflight.delete(k);}}
+ async function group(paths,opts){return (await Promise.all([...new Set(paths)].map(p=>load(p,opts)))).filter(Boolean);}
+ function invalidate(path){const k=key(path),v=cache.get(k);if(v)bytes-=v.bytes;cache.delete(k);failed.add(k);}
+ function available(paths){for(const p of paths){const v=get(p);if(v)return {path:p,url:v.url,image:v.image};}return null;}
+ function bounded(paths,opts={},ms=deadline){let t;return Promise.race([group(paths,opts),new Promise(r=>{t=setTimer(()=>r(paths.filter(p=>!get(p))),ms);})]).finally(()=>clearTimer(t));}
+ function audio(ctx,path,env=root,{timeout:ms=15000,priority=1,tries=4}={}){let c=audioCache.get(ctx);if(!c){c=new Map();audioCache.set(ctx,c);}const k=key(path);if(c.has(k))return c.get(k);
+ const job=(async()=>{let last;for(let n=0;n<tries;n++){if(n)await wait((delays[n-1]||0)+jitter());try{return await audioQueue.run(async()=>{const ctl=env.AbortController?new env.AbortController():null;let timer;try{return await Promise.race([(async()=>{const res=await env.fetch(n?retryURL(k):k,ctl?{signal:ctl.signal}:{});if(!res.ok)throw Error('HTTP '+res.status);const b=await ctx.decodeAudioData(await res.arrayBuffer());if(!b||!Number.isFinite(b.duration)||b.duration<=0)throw Error('decode');return b;})(),new Promise((_,reject)=>{timer=setTimer(()=>{ctl?.abort();reject(Error('audio timeout'));},ms);})]);}finally{clearTimer(timer);}},priority);}catch(e){last=e;}}throw last||Error('audio failed');})();c.set(k,job);job.catch(()=>{if(c.get(k)===job)c.delete(k);});return job;}
+ const fallbackCache=new Map();function graphic(label,kind='icon'){const id=kind+':'+label;if(fallbackCache.has(id))return fallbackCache.get(id);const safe=String(label).replace(/[&<>"']/g,'');const palette={attack:'#f45656',guard:'#439cff',special:'#f9c443',heal:'#57b96e',item:'#26966d'},col=palette[kind]||'#92705a';const shape=kind==='guard'?'<path d="M64 9 111 25 103 81 64 117 25 81 17 25Z"':kind==='special'?'<path d="M64 5 123 64 64 123 5 64Z"':kind==='attack'?'<path d="M64 5 121 110 7 110Z"':kind==='item'?'<rect x="27" y="14" width="74" height="103" rx="22"':'<rect x="5" y="5" width="118" height="118" rx="27"';const svg='<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'+shape+' fill="'+col+'" stroke="#fff2ca" stroke-width="5"/><text x="64" y="77" text-anchor="middle" font-family="sans-serif" font-weight="bold" font-size="'+(safe.length>5?18:safe.length>2?25:43)+'" fill="white">'+safe+'</text></svg>';const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg);if(fallbackCache.size<150)fallbackCache.set(id,url);return url;}
+ const bindings=new WeakMap();
+ function bind(el,path,{label='',kind='icon'}={}){const prev=bindings.get(el),v=get(path),url=v?.url||graphic(label||el.alt||'素材',kind);if(prev?.path===path&&prev.url===url&&el.getAttribute('src')===url)return;const token={path,url};bindings.set(el,token);
+ const install=u=>{if(bindings.get(el)!==token)return;token.url=u;el.src=u;};
+ el.onerror=()=>{if(bindings.get(el)!==token||token.url.startsWith('data:'))return;invalidate(path);install(graphic(label||el.alt||'素材',kind));if(!token.retried){token.retried=true;void load(path).then(()=>{if(get(path))install(resolve(path));});}};install(url);
+ if(!v&&(!failed.has(key(path))||inflight.has(key(path))))void load(path).then(()=>{if(get(path))install(resolve(path));});
  }
- const api={create};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NyanBossAssets=api;
+ function resolve(path){return get(path)?.url||path;}
+ return {load,group,bounded,invalidate,available,failed,resolve,image:p=>get(p)?.image||null,audio,graphic,bind,stats:()=>({bytes,count:cache.size,images:queue.stats(),audio:audioQueue.stats(),states:[...state].map(([url,s])=>({url,...s}))})};
+ }
+ const api={create};if(typeof module!=='undefined'&&module.exports){module.exports=api;return;}
+ root.NyanBossAssets=api;let shared;try{if(root.parent!==root&&root.parent.location.origin===root.location.origin)shared=root.parent.NyanAssets;}catch{}root.NyanAssets=shared||create();
+ const handled=new WeakMap(),doc=root.document;
+ function recover(el){const path=el.getAttribute('src');if(!path||!path.startsWith('assets/')||handled.get(el)===path)return;handled.set(el,path);
+ const puzzle=el.classList.contains('p36-puzzle-art');if(puzzle){el.hidden=true;el.parentElement?.classList.remove('p36-art-ready');}
+ else if(el.closest('.p3-cell')&&el.parentElement?.querySelector('.p36-cell-label')){el.hidden=true;}
+ else if(el.id!=='titleLogoImage'&&el.id!=='titleArt'&&!el.classList.contains('p36-close-normal')&&!el.classList.contains('p36-close-hover')){const label=el.alt||el.closest('button')?.getAttribute('aria-label')||'素材';el.src=root.NyanAssets.graphic(label);}
+ root.NyanAssets.invalidate(path);void root.NyanAssets.load(path).then(()=>{if(!el.isConnected||handled.get(el)!==path||!root.NyanAssets.image(path))return;const current=el.getAttribute('src');if(current!==path&&!current?.startsWith('data:image/svg+xml'))return;el.hidden=false;el.src=root.NyanAssets.resolve(path);});
+ }
+ if(doc){doc.addEventListener('error',e=>{if(e.target?.tagName==='IMG')recover(e.target);},true);const scan=()=>doc.querySelectorAll('img[src^="assets/"]').forEach(el=>{if(el.complete&&!el.naturalWidth)recover(el);});if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',scan,{once:true});else scan();}
 })(typeof globalThis!=='undefined'?globalThis:this);

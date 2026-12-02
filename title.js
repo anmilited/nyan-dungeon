@@ -7,6 +7,7 @@
  const art=document.getElementById('titleArt');
  const gameSrc=document.currentScript.dataset.gameSrc;
  let started=false;
+ const assets=window.NyanAssets;void assets.group(['floor_plain','floor_moss','floor_cracked','wall_plain','wall_moss','wall_cracked','arch_large','door_wood'].map(n=>'assets/runtime/'+n+'.png'),{priority:0,prefetch:true});
  for(const event of ['contextmenu','selectstart','dragstart'])screen.addEventListener(event,e=>e.preventDefault(),{capture:true});
  const updateArt=()=>{art.hidden=art.complete&&!art.naturalWidth;};
  art.addEventListener('error',updateArt);
@@ -20,8 +21,8 @@
   game.removeAttribute('inert');
   game.focus({preventScroll:true});
   const script=document.createElement('script');
-  script.src=gameSrc;
-  script.onerror=()=>{document.getElementById('loading').textContent='探索画面を読み込めませんでした。ページを再読み込みしてください。';};
+  script.src=gameSrc+(gameSrc.includes('?')?'&':'?')+'entry_retry='+Date.now();
+  script.onerror=()=>{script.remove();const load=document.getElementById('loading');load.replaceChildren(document.createTextNode('探索プログラムを読み込めませんでした。'));const retry=document.createElement('button');retry.type='button';retry.textContent='再試行';retry.onclick=()=>{retry.disabled=true;enterGame();};load.append(retry);};
   document.body.appendChild(script);
  }
  button.addEventListener('click',e=>{
