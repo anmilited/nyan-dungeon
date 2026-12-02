@@ -16,13 +16,13 @@
  const logo=document.getElementById('titleLogo'),logoImage=document.getElementById('titleLogoImage'),fallback=logo.querySelector('.title-logo-fallback');
  function updateLogo(){const ok=logoImage.complete&&logoImage.naturalWidth>0;logoImage.hidden=!ok;fallback.hidden=ok;logo.classList.toggle('has-logo',ok);}
  logoImage.addEventListener('load',updateLogo);logoImage.addEventListener('error',updateLogo);updateLogo();
- function enterGame(){
+ function enterGame(retryEntry=false){
   screen.hidden=true;
   game.removeAttribute('inert');
   game.focus({preventScroll:true});
   const script=document.createElement('script');
-  script.src=gameSrc+(gameSrc.includes('?')?'&':'?')+'entry_retry='+Date.now();
-  script.onerror=()=>{script.remove();const load=document.getElementById('loading');load.replaceChildren(document.createTextNode('探索プログラムを読み込めませんでした。'));const retry=document.createElement('button');retry.type='button';retry.textContent='再試行';retry.onclick=()=>{retry.disabled=true;enterGame();};load.append(retry);};
+  script.src=gameSrc+(retryEntry?(gameSrc.includes('?')?'&':'?')+'entry_retry='+Date.now():'');
+  script.onerror=()=>{script.remove();const load=document.getElementById('loading');load.replaceChildren(document.createTextNode('探索プログラムを読み込めませんでした。'));const retry=document.createElement('button');retry.type='button';retry.textContent='再試行';retry.onclick=()=>{retry.disabled=true;enterGame(true);};load.append(retry);};
   document.body.appendChild(script);
  }
  button.addEventListener('click',e=>{
