@@ -67,7 +67,6 @@ function buildGeometry(){
  // Arches have real mesh-backed side walls and an image-textured curved aperture.
  if(corridorZ && z%2===0){plane('arch_large',X,0,Z-S*.39,S*1.02,H,0,true);}
  if(corridorX && x%3===0){plane('arch_large',X-S*.39,0,Z,S*1.02,H,Math.PI/2,true);}
- if(ns.filter(Boolean).length===1&&!floor.gates.some(d=>d.x===x&&d.z===z)&&(x!==floor.entry.x||z!==floor.entry.z)&&(x!==floor.exit.x||z!==floor.exit.z)){let d=ns.findIndex(Boolean);let [dx,dz]=dirs[(d+2)%4];floor.doors.set(x+','+z,{x,z,dir:(d+2)%4,kind:'room'});plane('door_wood',X+dx*(S/2-.025),0,Z+dz*(S/2-.025),2.14,2.45,Math.atan2(dx,-dz),true);}
 }
 // Use the existing stone textures to model a small stair landing against a sealed wall.
 // The traversable center stays flat; floor changes are explicit player actions.
