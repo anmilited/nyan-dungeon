@@ -7,7 +7,7 @@
  const art=document.getElementById('titleArt');
  const gameSrc=document.currentScript.dataset.gameSrc;
  let started=false;const saves=window.NyanSaveStore,status=document.getElementById('saveTitleStatus'),resume=document.getElementById('resumeAdventure');
- function refreshSave(){const r=saves.read(),d=r.data;resume.hidden=!(d&&['active','finished'].includes(d.status));if(!resume.hidden)resume.textContent='冒険をつづける（'+window.NyanMaze.MODES[d.mode].label+' B'+d.level+'F）';status.textContent=r.kind==='error'?'保存データを確認できません。新規冒険で破棄するか、ブラウザの保存領域を確認してください。':!resume.hidden?'端末内に冒険を保存済み。':d?.status==='dead'?'前回の冒険は全ロストしました。':'冒険は自動保存されます。';}
+ function refreshSave(){const r=saves.read(),d=r.data;resume.hidden=!(d&&['active','finished'].includes(d.status));if(!resume.hidden)resume.textContent=(d.status==='finished'?'討伐結果を確認':'冒険をつづける')+'（'+window.NyanMaze.MODES[d.mode].label+' B'+d.level+'F）';status.textContent=r.kind==='error'?'保存データを確認できません。新規冒険で破棄するか、ブラウザの保存領域を確認してください。':!resume.hidden?'端末内に冒険を保存済み。':d?.status==='dead'?'前回の冒険は全ロストしました。':'冒険は自動保存されます。';}
  refreshSave();addEventListener('storage',refreshSave);const portal=window.NyanPortalLink;let profilePromise;function refreshProfile(){profilePromise=portal?.identity().then(p=>{document.getElementById('portalTitlePlayer').textContent=p?'共通ID：'+p.nickname:'ゲスト（ランキング・観戦公開なし）';return p;});return profilePromise;}void refreshProfile();addEventListener('pageshow',()=>{if(!started)void refreshProfile();});addEventListener('focus',()=>{if(!started)void refreshProfile();});async function retryRank(){if(started)return;const p=await portal?.identity();if(started||!p)return;const d=saves.read().data;if(d?.status==='dead'&&d.portalUid===p.uid&&d.highestFloor)await portal.record(d.runId,d.mode,d.highestFloor,p.uid);else if(d?.run?.portalUid===p.uid&&d.run.highestFloor)await portal.record(d.run.runId,d.mode,d.run.highestFloor,p.uid);if(started)return;await portal.bind(p.uid);await portal.flush(true);}void retryRank();addEventListener('online',()=>void retryRank());
  const assets=window.NyanAssets;void assets.group(['floor_plain','floor_moss','floor_cracked','wall_plain','wall_moss','wall_cracked','arch_large','door_wood'].map(n=>'assets/runtime/'+n+'.png'),{priority:0,prefetch:true});
  for(const event of ['contextmenu','selectstart','dragstart'])screen.addEventListener(event,e=>e.preventDefault(),{capture:true});
@@ -28,7 +28,7 @@
   document.body.appendChild(script);
  }
  async function begin(e,continuing){if(started)return;started=true;button.disabled=resume.disabled=true;window.NyanAudio?.unlock(e.isTrusted!==false);
- try{if(!await saves.acquire(navigator.locks))throw Error('別のタブで冒険中です。そちらを閉じてから再試行してください。');window.nyanProgressStore.reload?.();window.NyanProgressUI.refresh();const r=saves.read(),d=r.data;
+ try{if(!await saves.acquire(navigator.locks))throw Error('別のタブで冒険中です。そちらを閉じてから再試行してください。');window.nyanProgressStore.reload?.();window.NyanProgressUI.refresh();const r=saves.read(),d=r.data;if(d?.status==='finished'){window.NyanProgress.complete(window.nyanProgressStore,d.victory.snapshot);if(!window.nyanProgressStore.writable)throw Error('確定済みクリア記録を保存できません');window.NyanProgressUI.refresh();}
  const mode=continuing?d?.mode:document.querySelector('input[name="difficulty"]:checked')?.value||'easy';
  if(continuing&&(!d||!['active','finished'].includes(d.status)))throw Error('再開できる冒険がありません');
  if(!continuing&&!window.NyanProgress.unlocked(window.nyanProgressStore.data,mode))throw Error('難易度が未解放です');
