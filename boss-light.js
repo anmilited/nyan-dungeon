@@ -11,7 +11,7 @@
   const reduce=()=>root.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function settings(opt={}){cfg={...DEFAULT,...opt};for(const [k,a,z] of [['power',0,1.5],['rings',1,8],['diameter',.35,1.8],['thickness',.5,2.5],['particles',8,120],['rays',8,56],['wordWidth',.45,.85],['trails',0,8],['lifetime',.5,1.5],['rage',1,1.8],['normalBpm',30,300],['rageBpm',30,300],['normalOffset',-10,10],['rageOffset',-10,10]])cfg[k]=cap(Number.isFinite(+cfg[k])?+cfg[k]:DEFAULT[k],a,z);return {...cfg};}
   function resize(){const W=battle.clientWidth,H=battle.clientHeight;if(!W||!H)return;const D=Math.min(cfg.quality==='low'?.8:1.5,root.devicePixelRatio||1,Math.sqrt(500000/(W*H)))*(adapt<.7?.72:1),B=cfg.quality==='low'||adapt<.7?.30:.48;if(W===w&&H===h&&D===dpr&&B===bdpr)return;w=W;h=H;S=Math.min(w,h);dpr=D;bdpr=B;canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);bloom.width=Math.round(w*bdpr);bloom.height=Math.round(h*bdpr);}
-  function alloc(name,t,dur,data,limit=pools[name].length){const p=pools[name];for(let i=0;i<limit;i++)if(p[i].end<=t){Object.assign(p[i],data,{start:t,end:t+dur});return true;}return false;}
+  function alloc(name,t,dur,data,limit=pools[name].length){const p=pools[name];for(let i=0;i<limit;i++)if(p[i].end<=t){Object.assign(p[i],{lane:null},data,{start:t,end:t+dur});return true;}return false;}
   const norm=p=>({x:p.x/w,y:p.y/h});
   function judge(p,grade,t=clock()){if(!c||!cfg.power)return;resize();if(!['perfect','good','miss','invalid'].includes(grade))return;alloc('word',t,800,{...norm(p),grade,label:grade==='perfect'?'PERFECT!':grade==='invalid'?'INVALID':grade.toUpperCase(),color:grade==='perfect'?'#ffc62e':grade==='good'?'#64caff':'#ff365d'});}
   function fire(p,grade,lane,combo=0,rage=false,track=null,t=clock()){

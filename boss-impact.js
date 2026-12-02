@@ -31,9 +31,9 @@
   const channels={camera:[],all:[],boss:[],hero:[],lanes:Array.from({length:4},()=>[])};
   const grp=k=>typeof k==='number'?'lane':k,queue=k=>typeof k==='number'?channels.lanes[k]:channels[k];
   function settings(opt={}){const d=defaults();d.mode=['off','reduced','full'].includes(opt.mode)?opt.mode:'full';d.quality=opt.quality==='low'?'low':'full';d.rage=cap(Number.isFinite(+opt.rage)?+opt.rage:1.5,1,1.6);d.delay=cap(Number.isFinite(+opt.delay)?+opt.delay:55,40,70);for(const k of groups)for(const [p,min,max] of [['amp',0,2],['decay',.5,1.6],['hz',.5,1.5],['shape',0,1.5]]){const v=opt.groups?.[k]?.[p];d.groups[k][p]=cap(Number.isFinite(+v)?+v:1,min,max);}cfg=d;if(d.mode==='off')clear();return cfg;}
-  function advance(t,enabled=true){if(last!==null&&enabled)time+=Math.max(0,t-last);last=t;return time;}
+  function advance(t,enabled=true){if(last!==null&&t<last)return time;if(last!==null&&enabled)time+=t-last;last=t;return time;}
   function add(k,profile,rage=false,factor=1,delay=0){const a=queue(k),g=cfg.groups[grp(k)],scale=cfg.mode==='off'?0:cfg.mode==='reduced'?.28:1;if(!a||!g||!scale||!g.amp)return;
-   const [x,y,sx,sy,r,ms,hz]=Array.isArray(profile)?profile:P[profile];const m=g.amp*factor*(rage?cfg.rage:1)*scale,shape=g.shape;const start=time+delay,duration=ms*g.decay;
+   const [x,y,sx,sy,r,ms,hz]=Array.isArray(profile)?profile:P[profile];const m=g.amp*factor*(rage?cfg.rage:1)*scale*(cfg.quality==='low'?.8:1),shape=g.shape;const start=time+delay,duration=ms*g.decay;
    for(let i=a.length-1;i>=0;i--)if(a[i].start+a[i].duration<=time)a.splice(i,1);if(a.length>=16)a.shift();
    a.push({start,duration,hz:hz*g.hz,x:x*m,y:y*m,sx:sx*m*shape,sy:sy*m*shape,r:r*m*shape,phase:(serial++%2)*Math.PI});
   }
