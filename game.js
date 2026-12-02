@@ -12,8 +12,8 @@ let level=1;
 const MB=window.NyanMidBoss;MB.init(run);const floorSeeds=new Map([...planned.base.keys()].map(n=>[n,seed]));
 function floorAt(n){if(!floors.has(n)){const fs=floorSeeds.get(n),f=H38.attach(V.populate(planned.base.get(n),fs,mode),planned.selected.get(n),fs,V);AD.place(f,mode,config.floors,maze);if(MB.mid(mode,n))MB.validate(f,maze);floors.set(n,f);}return floors.get(n);}
 function activeBoss(){return MB.bossKey(run,mode,level,config.floors);}
- let prediction=null;function prefetchBoss(){prediction?.event('floor');}
- function predictionSnapshot(){const events=[];for(const d of floor.gates){if(!d.discovered)continue;events.push({kind:d.unlocked?'chest':'puzzle',x:d.unlocked?d.x:d.approach.x,z:d.unlocked?d.z:d.approach.z});}for(const h of floor.hints)if(found.has(h.x+','+h.z))events.push({kind:'puzzle',x:h.x,z:h.z});if(floor.merchant&&found.has(floor.merchant.x+','+floor.merchant.z))events.push({kind:'merchant',x:floor.merchant.x,z:floor.merchant.z});if(found.has(floor.exit.x+','+floor.exit.z))events.push({kind:'stairs',x:floor.exit.x,z:floor.exit.z});
+ let prediction=null;function prefetchBoss(){prediction?.event('floor');if(prediction&&!prediction.isEnabled()){const bk=activeBoss();if(bk)void window.NyanAssets.group([BC.art(bk,'idle'),window.NyanPredictive.art('hero','idle'),...window.NyanPredictive.kinds.map(k=>window.NyanPredictive.art('ui','note_'+k))],{priority:0,prefetch:true});}}
+ function predictionSnapshot(){const events=[];for(const d of floor.gates){if(!d.discovered||d.opened)continue;events.push({kind:d.unlocked?'chest':'puzzle',x:d.unlocked?d.x:d.approach.x,z:d.unlocked?d.z:d.approach.z});}for(const h of floor.hints)if(found.has(h.x+','+h.z))events.push({kind:'puzzle',x:h.x,z:h.z});if(floor.merchant&&found.has(floor.merchant.x+','+floor.merchant.z))events.push({kind:'merchant',x:floor.merchant.x,z:floor.merchant.z});if(found.has(floor.exit.x+','+floor.exit.z))events.push({kind:'stairs',x:floor.exit.x,z:floor.exit.z});
  return {level,x:state.x,z:state.z,dir:state.dir,grid:GRID,known:[...found],blocked:floor.gates.filter(d=>!d.unlocked).map(d=>d.x+','+d.z),events,boss:window.NyanPredictive.nextBoss(mode,level,config.floors,MB.TABLE,run.bosses),paused:!!(bossSession||bossCompleted||battle||switching||player.dead),hidden:document.hidden,offline:navigator.onLine===false,slow:!!navigator.connection?.saveData||['slow-2g','2g','3g'].includes(navigator.connection?.effectiveType)};}
 let floor=floorAt(level),GRID=floor.grid,spawn={...floor.entry};
 const S=2.85,H=2.95,dirs=maze.DIRS;
@@ -326,7 +326,7 @@ function launchBoss(){
  if(bossSession||bossCompleted||player.dead||!activeBoss()||!same(state,floor.exit)||MB.remaining(run,level,BC.get(activeBoss()).limit)===0)return;
  stopHeld();if($('panel').open)$('panel').close();A37?.end();
  const token=Array.from(crypto.getRandomValues(new Uint32Array(4)),v=>v.toString(16).padStart(8,'0')).join('');
- bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=442-2&integrated='+encodeURIComponent(token);bossFrame=f;prediction?.event('boss-enter');document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
+ bossSession={token,mode:activeBoss(),floor:level,mid:!!MB.mid(mode,level),player,seed:(floorSeeds.get(level)^Math.imul(run.bossDeaths+1,0x9e3779b1))>>>0,claimed:false,ready:false,started:false,terminal:null,watchdog:null};const f=document.createElement('iframe');f.id='boss42Frame';f.title=BC.get(bossSession.mode).name+' 戦闘';f.allow='autoplay';f.src='boss-debug.html?v=442-3&integrated='+encodeURIComponent(token);bossFrame=f;prediction?.event('boss-enter');document.body.append(f);f.focus();bossSession.watchdog=setTimeout(()=>{if(bossSession?.token===token&&!bossSession.ready){returnFromBoss();notify('戦闘画面の読み込みに失敗しました。もう一度お試しください。');}},20000);
 }
 function validBoss(w,t){return bossSession&&bossFrame&&bossFrame.contentWindow===w&&bossSession.token===t;}
 function resolveBoss(outcome){
@@ -393,11 +393,11 @@ function tickCollapse(t){if(!collapse||t-collapse.start<collapse.duration)return
 function interact(){if(bossSession||bossCompleted)return;
  if(player.dead||battle||switching||motion)return;
  const ev=nearEvent();if(!ev)return;stopHeld();
- if(ev.kind==='merchant'){merchantPanel();return;}
+ prediction?.event('interact-'+ev.kind);if(ev.kind==='merchant'){merchantPanel();return;}
  if(ev.kind==='gate'){
   const d=ev.data;d.discovered=true;U.puzzlePanel(floor,d,()=>{
    if(d.unlocked)return;d.unlocked=true;if(!player.history.unlocked.includes(d.id))player.history.unlocked.push(d.id);$('panel').close();rebuild();reveal();
-   A37?.se('puzzle_clear');effect('封印が解けた！',doorArt(d),'good',900);notify('宝物部屋が開いたよ！');
+   prediction?.event('puzzle-resolved');A37?.se('puzzle_clear');effect('封印が解けた！',doorArt(d),'good',900);notify('宝物部屋が開いたよ！');
   });return;
  }
  if(ev.kind==='hint'){ev.data.discovered=true;reveal();U.showHint(floor,ev.data);return;}
