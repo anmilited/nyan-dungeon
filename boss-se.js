@@ -18,7 +18,7 @@
   return null;
  }
  function create({context,output,unlock,env=root}){
-  let ctx=null,bus=null,compressor=null,ready=false,task=null,level=.55,pitch=false,allowed=false,ragePlayed=false;
+  let ctx=null,bus=null,compressor=null,ready=false,task=null,level=.55,pitch=false,allowed=false,ragePlayed=false,epoch=0,pendingUnlock=null;
   const buffers=new Map(),voices=new Set(),retiring=new Set(),errors={},metrics={played:0,dropped:0,stolen:0,peak:0,locked:0};
   function init(){if(bus)return true;ctx=context();if(!ctx)return false;try{bus=ctx.createGain();bus.gain.value=level*.8;compressor=ctx.createDynamicsCompressor();compressor.threshold.value=-12;compressor.knee.value=12;compressor.ratio.value=4;compressor.attack.value=.003;compressor.release.value=.10;bus.connect(compressor);compressor.connect(output()||ctx.destination);return true;}catch(e){errors.engine=String(e);bus=null;return false;}}
   function prepare(){if(task)return task;task=(async()=>{if(!init()){errors.engine='Web Audio unavailable';ready=true;return status();}await Promise.all(Object.keys(GAIN).map(async n=>{let timer,controller;try{if(env.AbortController){controller=new env.AbortController();timer=env.setTimeout(()=>controller.abort(),15000);}const res=await env.fetch('assets/audio/boss_se/'+n+'.wav?v=415-1',controller?{signal:controller.signal}:{});if(!res.ok)throw Error('HTTP '+res.status);const b=await ctx.decodeAudioData(await res.arrayBuffer());if(!b||!Number.isFinite(b.duration)||b.duration<=0)throw Error('invalid buffer');buffers.set(n,b);}catch(e){errors[n]=String(e);env.console?.warn?.('[SOUND IMPACT]',n,e);}finally{if(timer)env.clearTimeout(timer);}}));ready=true;return status();})();return task;}
@@ -26,13 +26,13 @@
   function cleanup(v){voices.delete(v);retiring.delete(v);try{v.source.disconnect();v.gain.disconnect();}catch{}}
   function retire(v,ms=18){if(!voices.delete(v))return;retiring.add(v);const t=ctx.currentTime;try{v.gain.gain.cancelScheduledValues(t);v.gain.gain.setValueAtTime(v.volume,t);v.gain.gain.linearRampToValueAtTime(0,t+ms/1000);v.source.stop(t+ms/1000);}catch{cleanup(v);}if(retiring.size>16){const old=retiring.values().next().value;try{old.source.stop();}catch{}cleanup(old);}}
   function stopAll(){for(const v of [...voices])retire(v);}
-  function setAllowed(v){allowed=!!v;if(!allowed)stopAll();}
-  function reset(){stopAll();allowed=false;ragePlayed=false;}
-  function gesture(){if(!init())return;void unlock();}
-  function play(n,{force=false}={}){
+  function setAllowed(v){allowed=!!v;if(!allowed){epoch++;stopAll();}}
+  function reset(){epoch++;stopAll();allowed=false;ragePlayed=false;}
+  function gesture(){if(!init()||ctx.state==='running'||pendingUnlock)return;const p=Promise.resolve(unlock()).catch(()=>false);pendingUnlock=p;p.finally(()=>{if(pendingUnlock===p)pendingUnlock=null;});}
+  function play(n,{force=false,retry=true}={}){
    if(!Object.hasOwn(GAIN,n)||(!allowed&&!force))return false;
    if(!level)return false;
-   if(!bus||ctx.state!=='running'){metrics.locked++;return false;}
+   if(!bus||ctx.state!=='running'){metrics.locked++;if(retry&&pendingUnlock){const token=epoch,at=Date.now();pendingUnlock.then(()=>{if(token===epoch&&Date.now()-at<=120&&ctx?.state==='running')play(n,{force,retry:false});});}return false;}
    const b=buffers.get(n);if(!b){metrics.dropped++;return false;}
    const same=[...voices].filter(v=>v.name===n),limit=n==='special'||n==='berserk'?2:6;
    if(same.length>=limit){retire(same[0]);metrics.stolen++;}
