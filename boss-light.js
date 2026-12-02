@@ -15,7 +15,7 @@
   const norm=p=>({x:p.x/w,y:p.y/h});
   function judge(p,grade,t=clock()){if(!c||!cfg.power)return;resize();if(!['perfect','good','miss','invalid'].includes(grade))return;alloc('word',t,800,{...norm(p),grade,label:grade==='perfect'?'PERFECT!':grade==='invalid'?'INVALID':grade.toUpperCase(),color:grade==='perfect'?'#ffc62e':grade==='good'?'#64caff':'#ff365d'});}
   function fire(p,grade,lane,combo=0,rage=false,track=null,t=clock()){
-   if(!c||!b||!cfg.power||grade==='empty'||grade==='chord')return;resize();const hit=grade==='perfect'||grade==='good',color=hit?COLORS[lane]||'#ffdd88':'#ff4168',mult=comboBoost(combo),amp=cfg.power*(hit?Math.min(2.65,(grade==='perfect'?1:.62)*mult*(rage?cfg.rage:1)):.62)*(reduce()?.45:1),pos={...norm(p),lane},life=cfg.lifetime,detail=(cfg.quality==='low'?.35:1)*adapt;
+   if(!c||!b||!cfg.power||grade==='empty'||grade==='chord')return;resize();const hit=grade==='perfect'||grade==='good',color=hit?COLORS[lane]||'#ffdd88':'#ff4168',mult=comboBoost(combo),amp=cfg.power*(hit?Math.min(2.65,(grade==='perfect'?1:.62)*mult*(rage?cfg.rage:1)):.62)*(reduce()?.45:1),pos={...norm(p),lane:track?lane:null},life=cfg.lifetime,detail=(cfg.quality==='low'?.35:1)*adapt;
    if(!hit){alloc('core',t,145,{...pos,color,amp:.42*cfg.power,radius:.18});alloc('ring',t,330,{...pos,color,amp:.85*cfg.power,radius:.45,delay:0});return;}
    emitted++;alloc('core',t,170*life,{...pos,color,amp,radius:.35});
    for(let i=0;i<Math.round(cfg.rings*(grade==='good'?.65:1));i++){const delay=i*48;alloc('ring',t,(660+delay*.25)*life+delay,{...pos,color,amp:amp*(1-i*.09),radius:Math.min(1.1,cfg.diameter*.5*Math.sqrt(mult)*(rage?1.10:1)*(grade==='good'?.8:1)),delay});}
