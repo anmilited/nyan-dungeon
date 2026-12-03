@@ -2,18 +2,18 @@
 (function(){
  const P=window.NyanProgress,$=id=>document.getElementById(id);
  let storage;try{storage=localStorage;}catch{storage={getItem:()=>null,setItem(){throw Error('storage blocked');}};}
- const st=P.store(storage,false);window.nyanProgressStore=st;
+ let st=P.store(storage,false);window.nyanProgressStore=st;
  const paw=()=>document.querySelector('.title-paw').outerHTML;
  function refresh(){for(const input of document.querySelectorAll('input[name="difficulty"]')){const i=P.MODES.indexOf(input.value),m=st.data.modes[input.value],open=P.unlocked(st.data,input.value),label=input.parentElement;input.disabled=!open;label.classList.toggle('p36-locked',!open);let info=label.querySelector('.p36-info');if(!info){info=document.createElement('small');info.className='p36-info';label.querySelector('span').appendChild(info);}info.textContent=open?m.medals.length+'/9':'鍵 '+m.medals.length+'/9';let rule=label.querySelector('.p36-rule');if(!rule){rule=document.createElement('small');rule.className='p36-rule';label.querySelector('span').appendChild(rule);}rule.textContent=!open?P.LABELS[i-1]+'クリアで解放':'';rule.hidden=open;label.title=open?'解放済み':P.LABELS[i-1]+'の正式クリアで解放';}
   $('p36Title').textContent=(st.data.title||'肉球メダル '+P.MODES.reduce((n,k)=>n+st.data.modes[k].medals.length,0)+'/36');
  }
  function render(result=null){const d=st.data,body=$('p36CollectionBody');
-  body.innerHTML='<p class="p36-note">ボス正式クリアで獲得。端末内保存・同期なし。</p>'+(!st.writable?'<p class="p36-note">保存を利用できません。</p>':'')+(d.title?'<h3 class="p36-complete">称号：'+d.title+'</h3>':'');
+  body.innerHTML='<p class="p36-note">ボス正式クリアで獲得。'+(window.NyanCloudStorage?'クラウド同期プレビュー':'端末内保存・同期なし。')+'</p>'+(!st.writable?'<p class="p36-note">保存を利用できません。</p>':'')+(d.title?'<h3 class="p36-complete">称号：'+d.title+'</h3>':'');
   if(result&&result.added.length)body.innerHTML+='<div class="p36-earned">メダル獲得！ '+P.MEDALS.filter(m=>result.added.includes(m[0])).map(m=>m[1]).join('・')+'</div>';
   for(let i=0;i<P.MODES.length;i++){const k=P.MODES[i],m=d.modes[k],all=m.medals.length===9;body.innerHTML+='<section class="p36-group '+(all?'p36-complete':'')+'"><h3>'+P.LABELS[i]+'　'+m.medals.length+'/9'+(all?'　♛ COMPLETE':'')+'</h3><p>'+ (P.unlocked(d,k)?'解放済み':P.LABELS[i-1]+'の正式クリアで解放')+'　クリア '+m.clears+'回</p><div class="p36-medals">'+P.MEDALS.map(([id,name,condition],j)=>{const got=m.medals.includes(id),secret=j>=6&&!got;return (j%3===0?'<h4 class="p36-category">'+['基本','条件','シークレット'][Math.floor(j/3)]+'</h4>':'')+'<article class="p36-medal '+(got?'got ':'')+id+'"><div class="p36-badge">'+(secret?'？':'<img class="p36-medal-art" src="assets/phase36/medal_'+id+'.png" alt="" onerror="this.hidden=true;this.nextElementSibling.hidden=false"><span class="p36-paw-fallback" hidden>'+paw()+'</span>')+'</div><strong>'+(secret?'？？？':name)+'</strong><small>'+(secret?'条件は秘密':condition)+'</small></article>';}).join('')+'</div></section>';}
  }
  function open(result){render(result);const dialog=$('p36Collection');if(!dialog.open)dialog.showModal();}
  $('p36Open').onclick=()=>open();$('p36Close').onclick=()=>$('p36Collection').close();
 
- window.NyanProgressUI={refresh,open};refresh();
+ window.NyanProgressUI={refresh,open,useStorage(next){st=P.store(next,false);window.nyanProgressStore=st;refresh()}};refresh();
 })();
