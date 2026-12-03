@@ -312,7 +312,7 @@ function showVictory(result){
  const added=result.result?.added||[];medals.replaceChildren();if(!added.length){const p=document.createElement('p');p.textContent='今回の新規メダルはありません。';medals.append(p);}for(const id of added){const m=A.MEDALS.find(x=>x[0]===id);if(!m)continue;const item=document.createElement('span');item.className='victory-medal';item.textContent=m[1];medals.append(item);}
  $('victoryUnlock').textContent=result.newUnlock?.length?result.newUnlock.map(k=>A.LABELS[A.MODES.indexOf(k)]).join('・')+' 解放！':'';
  $('victorySave').textContent=!window.nyanProgressStore.writable?'保存領域を利用できません。':result.result?'クリア記録を反映しました。':'実績の記録条件を確認してください。';
- $('victoryCollection').onclick=()=>window.NyanProgressUI.open(result.result);$('victoryTitle').onclick=()=>{if($('victoryTitle').disabled)return;$('victoryTitle').disabled=true;persist();saves.discard();void portal?.stop();A37?.end();location.reload();};if(!d.open)d.showModal();
+ $('victoryCollection').onclick=()=>window.NyanProgressUI.open(result.result);$('victoryTitle').onclick=async()=>{if($('victoryTitle').disabled)return;$('victoryTitle').disabled=true;try{persist();const cloud=window.NyanCloudStorage;if(cloud){await cloud.flushAll(true);if(!cloud.isConfirmed('records')||!cloud.isConfirmed('adventure')){ $('victorySave').textContent='クリア記録を端末に保持しました。クラウド確定後に冒険を終了できます。';$('victoryTitle').disabled=false;return;}}saves.discard();if(cloud)await cloud.flushAll(true);void portal?.stop();A37?.end();location.reload();}catch(e){$('victorySave').textContent='保存を確認できません。再試行してください。';$('victoryTitle').disabled=false;}};if(!d.open)d.showModal();
 }
 $('victory43').addEventListener('cancel',e=>e.preventDefault());
 
