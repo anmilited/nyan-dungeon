@@ -9,10 +9,28 @@
  const KEY='nyan-dungeon-progress-v1',TEST_KEY='nyan-dungeon-progress-test-v1',ids=MEDALS.map(m=>m[0]);
  const fresh=()=>({version:1,modes:Object.fromEntries(MODES.map(k=>[k,{clears:0,medals:[]}])) ,processed:[],title:null});
  const uint=x=>Number.isSafeInteger(x)&&x>=0;
- function normalize(raw){const d=fresh();if(!raw||raw.version!==1||!raw.modes)return d;
+ function normalizeBase(raw){const d=fresh();if(!raw||raw.version!==1||!raw.modes)return d;
   for(let i=0;i<MODES.length;i++){const k=MODES[i],x=raw.modes[k];if(!x||!uint(x.clears)||!x.clears||(i>0&&!d.modes[MODES[i-1]].clears))continue;d.modes[k]={clears:x.clears,medals:ids.filter(id=>Array.isArray(x.medals)&&x.medals.includes(id))};}
   d.processed=Array.isArray(raw.processed)?[...new Set(raw.processed.filter(x=>typeof x==='string'&&x.length<=128))]:[];
   d.title=MODES.every(k=>d.modes[k].medals.length===9)?'にゃんジョンの覇者':null;return d;
+ }
+ function normalize(raw){
+  if(!raw?.ledger)return normalizeBase(raw);
+  const base=normalizeBase(raw.ledger.base),d=normalizeBase(base),events={};
+  for(const [id,e] of Object.entries(raw.ledger.events??{}).sort(([a],[b])=>a.localeCompare(b))){
+   if(!/^[A-Za-z0-9_-]{8,128}$/.test(id)||!MODES.includes(e?.mode)||!Array.isArray(e.medals)||!e.medals.every(x=>ids.includes(x)))throw Error('INVALID_PROGRESS_EVENT');
+   if(base.processed.includes(id))throw Error('LEGACY_EVENT_OVERLAP');
+   events[id]={mode:e.mode,medals:ids.filter(x=>e.medals.includes(x))};
+   const m=d.modes[e.mode];m.clears++;m.medals=ids.filter(x=>m.medals.includes(x)||e.medals.includes(x));d.processed.push(id);
+  }
+  const next=normalizeBase(d);return {...next,ledger:{base,events}};
+ }
+ function withLedger(raw){const d=normalize(raw);return d.ledger?d:{...d,ledger:{base:normalizeBase(d),events:{}}}}
+ function mergeProgress(a,b){
+  a=withLedger(a);b=withLedger(b);
+  if(JSON.stringify(a.ledger.base)!==JSON.stringify(b.ledger.base))throw Error('LEGACY_BASE_CONFLICT');
+  const events={...b.ledger.events};for(const [id,e] of Object.entries(a.ledger.events)){if(events[id]&&JSON.stringify(events[id])!==JSON.stringify(e))throw Error('RESULT_CONFLICT');events[id]=e}
+  return normalize({...a,ledger:{base:a.ledger.base,events}});
  }
  function unlocked(d,mode){const i=MODES.indexOf(mode);return i===0||i>0&&d.modes[MODES[i-1]].clears>0;}
  function store(storage,test=false){const key=test?TEST_KEY:KEY;let data=fresh(),writable=true;try{data=normalize(JSON.parse(storage.getItem(key)));}catch{writable=false;}
@@ -34,7 +52,9 @@
  // No Phase 3.6 UI invokes this for production. Phase 4 must provide genuine victory.
  function complete(st,r){const earned=qualify(r),d=st.data;if(!validWin(r)||!r.runId||typeof r.runId!=='string'||r.runId.length>128||!unlocked(d,r.difficulty)||d.processed.includes(r.runId))return null;
   const next=JSON.parse(JSON.stringify(d)),m=next.modes[r.difficulty],added=earned.filter(x=>!m.medals.includes(x));m.medals=ids.filter(x=>m.medals.includes(x)||earned.includes(x));m.clears++;next.processed.push(r.runId);
-  const saved=st.save(next);return {added,mode:r.difficulty,complete:m.medals.length===9,title:saved.title,unlocked:MODES.filter(k=>unlocked(saved,k))};
+  let candidate=next;
+  if(root.NyanCloudStorage&&!st.test||d.ledger){const prior=withLedger(d);candidate=normalize({...prior,ledger:{base:prior.ledger.base,events:{...prior.ledger.events,[r.runId]:{mode:r.difficulty,medals:earned}}}})}
+  const saved=st.save(candidate);return {added,mode:r.difficulty,complete:m.medals.length===9,title:saved.title,unlocked:MODES.filter(k=>unlocked(saved,k))};
  }
- const api={MODES,LABELS,MEDALS,KEY,TEST_KEY,fresh,normalize,unlocked,store,createRun,visit,snapshot,qualify,complete};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NyanProgress=api;
+ const api={MODES,LABELS,MEDALS,KEY,TEST_KEY,fresh,normalize,mergeProgress,withLedger,unlocked,store,createRun,visit,snapshot,qualify,complete};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NyanProgress=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
