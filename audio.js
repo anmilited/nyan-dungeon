@@ -6,12 +6,12 @@
  const volume=x=>Number.isFinite(Number(x))?Math.max(0,Math.min(100,Number(x))):0;
  function create(env){
   const doc=env.document,clock=()=>env.performance.now(),buffers=new Map(),positions=new Map(),active=new Map(),pendingSE=new Map(),recent=new Map();
-  let settings={...defaults};try{const raw=JSON.parse(env.localStorage.getItem(KEY));if(raw&&typeof raw==='object'){for(const k of ['bgm','se'])if(typeof raw[k]==='number'&&Number.isFinite(raw[k]))settings[k]=volume(raw[k]);for(const k of ['bgmMute','seMute','mute'])if(typeof raw[k]==='boolean')settings[k]=raw[k];}}catch{}
+  let settings={...defaults};try{const raw=JSON.parse((env.NyanCloudStorage||env.localStorage).getItem(KEY));if(raw&&typeof raw==='object'){for(const k of ['bgm','se'])if(typeof raw[k]==='number'&&Number.isFinite(raw[k]))settings[k]=volume(raw[k]);for(const k of ['bgmMute','seMute','mute'])if(typeof raw[k]==='boolean')settings[k]=raw[k];}}catch{}
   let ctx=null,musicGain=null,seGain=null,desired='title',current=null,version=0,ready=false,resumeTask=null,hidden=!!doc.hidden,attempted=false,lastError='',preloaded=false;
   const probe=doc.createElement('audio'),formats=probe.canPlayType('audio/ogg; codecs="vorbis"')?['ogg','mp3']:['mp3','ogg'];
   const level=k=>settings.mute||settings[k+'Mute']?0:settings[k]/100;
   function gains(){if(!ctx)return;for(const [node,k] of [[musicGain,'bgm'],[seGain,'se']]){node.gain.cancelScheduledValues(ctx.currentTime);node.gain.setTargetAtTime(level(k),ctx.currentTime,.025);}}
-  function set(patch){for(const k of ['bgm','se'])if(typeof patch[k]==='number'&&Number.isFinite(patch[k]))settings[k]=volume(patch[k]);for(const k of ['bgmMute','seMute','mute'])if(typeof patch[k]==='boolean')settings[k]=patch[k];try{env.localStorage.setItem(KEY,JSON.stringify(settings));}catch{}gains();return {...settings};}
+  function set(patch){for(const k of ['bgm','se'])if(typeof patch[k]==='number'&&Number.isFinite(patch[k]))settings[k]=volume(patch[k]);for(const k of ['bgmMute','seMute','mute'])if(typeof patch[k]==='boolean')settings[k]=patch[k];try{(env.NyanCloudStorage||env.localStorage).setItem(KEY,JSON.stringify(settings));}catch{}gains();return {...settings};}
   function load(name){if(!ctx||!BGM.includes(name)&&!SE.includes(name))return Promise.resolve(null);if(buffers.has(name))return buffers.get(name);
    const promise=(async()=>{for(const ext of formats){try{const path='assets/audio/'+name+'.'+ext;if(env.NyanAssets)return await env.NyanAssets.audio(ctx,path,env,{priority:BGM.includes(name)?2:1});const r=await env.fetch(path);if(!r.ok)continue;const data=await r.arrayBuffer();return await ctx.decodeAudioData(data);}catch{}}return null;})();
    buffers.set(name,promise);promise.then(b=>{if(!b&&buffers.get(name)===promise)buffers.delete(name);});return promise;
